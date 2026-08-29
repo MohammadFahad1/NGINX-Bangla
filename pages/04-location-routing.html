@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Location ব্লক ও রাউটিং — Nginx বাংলা কোর্স</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Tiro+Bangla&family=Hind+Siliguri:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../css/style.css">
+</head>
+<body>
+<div class="progress-bar" id="progress-bar"></div>
+<header class="topbar"><button class="menu-btn" id="menu-btn" aria-label="মেনু"><span></span></button><div class="brand"><span style="color:var(--teal)">N</span>ginx&nbsp;বাংলা</div></header>
+<div class="layout">
+  <aside class="sidebar"><nav id="sidebar-nav"></nav></aside>
+  <main class="content">
+    <div class="content-inner">
+      <div class="crumbs">Nginx বাংলা <span class="sep">/</span> পর্ব ১ <span class="sep">/</span> <span class="cur">Location ও রাউটিং</span></div>
+      <span class="chapter-tag">অধ্যায় ০৪ · বেসিক → মধ্যম</span>
+      <h1 class="page-title">Location ব্লক ও রাউটিং</h1>
+      <p class="page-desc">একটি সাইটের মধ্যে বিভিন্ন URL পাথের জন্য ভিন্ন ভিন্ন নিয়ম — এই অধ্যায়ে <code>location</code> ম্যাচিং, <code>rewrite</code>, ও <code>root</code>/<code>alias</code>-এর মধ্যেকার গুরুত্বপূর্ণ পার্থক্য শেখানো হয়েছে।</p>
+
+      <h2><span class="num">01</span><code>location</code> ব্লক কী করে</h2>
+      <p>একটি <code>server</code> ব্লকের ভেতরে একাধিক <code>location</code> ব্লক থাকতে পারে, প্রতিটি নির্দিষ্ট একটি URL প্যাটার্নের জন্য আলাদা নিয়ম সংজ্ঞায়িত করে।</p>
+
+      <div class="code-block">
+        <div class="code-head"><div class="code-dots"><span></span><span></span><span></span></div><span class="code-filename">উদাহরণ</span><button class="copy-btn">কপি করুন</button></div>
+        <pre><code>server {
+    listen 80;
+    server_name example.com;
+    root /var/www/example.com;
+
+    location / {
+        index index.html;              # সাধারণ পেজ — স্ট্যাটিক ফাইল সার্ভ
+    }
+
+    location /api/ {
+        proxy_pass http://localhost:8000;   # /api/ দিয়ে শুরু হলে ব্যাকএন্ডে পাঠানো
+    }
+
+    location /images/ {
+        expires 30d;                    # ইমেজের জন্য ব্রাউজার ক্যাশিং
+    }
+}</code></pre>
+      </div>
+
+      <h2><span class="num">02</span>ম্যাচিং টাইপ — চার রকম <code>location</code> সিনট্যাক্স</h2>
+      <div class="tbl-wrap">
+        <table>
+          <thead><tr><th>সিনট্যাক্স</th><th>নাম</th><th>ব্যাখ্যা</th></tr></thead>
+          <tbody>
+            <tr><td><code>location /path { }</code></td><td>প্রিফিক্স ম্যাচ (ডিফল্ট)</td><td>এই পাথ দিয়ে <em>শুরু</em> হয় এমন যেকোনো URL মিলবে</td></tr>
+            <tr><td><code>location = /path { }</code></td><td>এক্সাক্ট ম্যাচ</td><td>ঠিক এই পাথ হুবহু মিলতে হবে, আর কিছু না</td></tr>
+            <tr><td><code>location ~ /pattern { }</code></td><td>কেস-সেনসিটিভ রেগেক্স</td><td>রেগুলার এক্সপ্রেশন দিয়ে ম্যাচ, ছোট-বড় হাতের অক্ষর গুরুত্বপূর্ণ</td></tr>
+            <tr><td><code>location ~* /pattern { }</code></td><td>কেস-ইনসেনসিটিভ রেগেক্স</td><td>রেগেক্স ম্যাচ, ছোট-বড় হাতের অক্ষর উপেক্ষা করে</td></tr>
+            <tr><td><code>location ^~ /path { }</code></td><td>প্রায়োরিটি প্রিফিক্স</td><td>প্রিফিক্স ম্যাচ, কিন্তু রেগেক্সের চেয়ে অগ্রাধিকার পায়</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="code-block">
+        <div class="code-head"><div class="code-dots"><span></span><span></span><span></span></div><span class="code-filename">উদাহরণ</span><button class="copy-btn">কপি করুন</button></div>
+        <pre><code>location = /favicon.ico {
+    log_not_found off;   # ঠিক /favicon.ico হলেই শুধু মিলবে
+}
+
+location ~* \.(jpg|jpeg|png|gif|ico)$ {
+    expires 30d;          # যেকোনো ইমেজ এক্সটেনশনে শেষ হওয়া URL (case-insensitive)
+}
+
+location ^~ /static/ {
+    root /var/www;         # /static/ দিয়ে শুরু হলে, regex-এর চেয়ে অগ্রাধিকার পাবে
+}</code></pre>
+      </div>
+
+      <h2><span class="num">03</span>ম্যাচিং অগ্রাধিকার — Nginx কোনটা আগে বেছে নেয়</h2>
+      <p>একাধিক <code>location</code> একই URL-এর সাথে মিলে যেতে পারে — Nginx একটি নির্দিষ্ট অগ্রাধিকার ক্রম অনুসরণ করে সিদ্ধান্ত নেয় কোনটা ব্যবহার করবে:</p>
+
+      <ol>
+        <li><strong>Exact match (<code>=</code>)</strong> — সবার আগে চেক হয়, পেয়ে গেলে সাথে সাথে সেটাই ব্যবহৃত হয়</li>
+        <li><strong>Priority prefix (<code>^~</code>)</strong> — সবচেয়ে লম্বা ম্যাচিং প্রিফিক্স খোঁজা হয়, পেলে regex চেক না করেই সেটা ব্যবহার হয়</li>
+        <li><strong>Regex (<code>~</code> ও <code>~*</code>)</strong> — কনফিগে যে অর্ডারে লেখা আছে সেই অনুযায়ী প্রথম ম্যাচ ব্যবহৃত হয়</li>
+        <li><strong>সাধারণ প্রিফিক্স ম্যাচ</strong> — সবচেয়ে লম্বা ম্যাচিং প্রিফিক্স ব্যবহৃত হয় (কোনো regex না মিললে)</li>
+      </ol>
+
+      <div class="callout warn">
+        <div class="icon">⚠</div>
+        <div class="body"><p>এই অর্ডার নতুনদের কাছে প্রায়ই বিভ্রান্তিকর লাগে — মনে রাখার সহজ উপায়: <strong>সবচেয়ে নির্দিষ্ট (specific) নিয়মটাই জেতে।</strong> exact match সবচেয়ে নির্দিষ্ট, তাই সবার আগে; সাধারণ প্রিফিক্স সবচেয়ে কম নির্দিষ্ট, তাই সবার শেষে বিবেচিত হয়।</p></div>
+      </div>
+
+      <h2><span class="num">04</span><code>root</code> বনাম <code>alias</code> — সবচেয়ে সাধারণ ভুল</h2>
+      <p>এই দুটি directive দেখতে একই রকম কাজ করে মনে হলেও এদের আচরণ ভিন্ন — এই পার্থক্য না বুঝলে <code>404</code> এরর একটি অতি সাধারণ মাথাব্যথার কারণ হয়ে দাঁড়ায়।</p>
+
+      <div class="code-block">
+        <div class="code-head"><div class="code-dots"><span></span><span></span><span></span></div><span class="code-filename">root — পুরো পাথ যোগ হয়</span><button class="copy-btn">কপি করুন</button></div>
+        <pre><code>location /images/ {
+    root /var/www;
+    # রিকোয়েস্ট: /images/cat.png
+    # ফাইল খোঁজা হবে: /var/www/images/cat.png   (location-এর পাথ যোগ হয়েছে)
+}</code></pre>
+      </div>
+
+      <div class="code-block">
+        <div class="code-head"><div class="code-dots"><span></span><span></span><span></span></div><span class="code-filename">alias — location-এর পাথ প্রতিস্থাপিত হয়</span><button class="copy-btn">কপি করুন</button></div>
+        <pre><code>location /images/ {
+    alias /var/www/media/;
+    # রিকোয়েস্ট: /images/cat.png
+    # ফাইল খোঁজা হবে: /var/www/media/cat.png   (/images/ সম্পূর্ণ প্রতিস্থাপিত হয়েছে)
+}</code></pre>
+      </div>
+
+      <div class="callout tip">
+        <div class="icon">TIP</div>
+        <div class="body"><p><strong>সহজ নিয়ম:</strong> ফোল্ডারের নাম আর URL পাথের নাম একই হলে <code>root</code> ব্যবহার করুন। ফোল্ডারের নাম আর URL পাথের নাম আলাদা হলে (উপরের উদাহরণে <code>/images/</code> URL কিন্তু আসল ফোল্ডার <code>media/</code>) <code>alias</code> ব্যবহার করুন। <code>alias</code> ব্যবহার করলে সবসময় শেষে <code>/</code> দিতে ভুলবেন না।</p></div>
+      </div>
+
+      <h2><span class="num">05</span><code>try_files</code> — ফলব্যাক চেইন</h2>
+      <p><code>try_files</code> দিয়ে একাধিক ফাইল/পাথ ক্রমানুসারে চেষ্টা করা যায় — প্রথমটা না পেলে পরেরটা, ইত্যাদি। এটি Single Page Application (React/Vue) সার্ভ করার জন্য অত্যন্ত গুরুত্বপূর্ণ।</p>
+
+      <div class="code-block">
+        <div class="code-head"><div class="code-dots"><span></span><span></span><span></span></div><span class="code-filename">উদাহরণ — SPA রাউটিং</span><button class="copy-btn">কপি করুন</button></div>
+        <pre><code>location / {
+    root /var/www/my-react-app;
+    try_files $uri $uri/ /index.html;
+    # ১. প্রথমে ঠিক ওই নামের ফাইল আছে কিনা দেখা ($uri)
+    # ২. না থাকলে সেই নামের ফোল্ডার+index আছে কিনা ($uri/)
+    # ৩. দুটোই ব্যর্থ হলে index.html দেখানো — React Router ক্লায়েন্ট-সাইডে বাকিটা সামলাবে
+}</code></pre>
+      </div>
+
+      <h2><span class="num">06</span><code>rewrite</code> — URL পুনর্লিখন</h2>
+      <p><code>rewrite</code> দিয়ে ইনকামিং URL রেগেক্স দিয়ে অন্য একটি ফর্মে রূপান্তর করা যায়।</p>
+
+      <div class="code-block">
+        <div class="code-head"><div class="code-dots"><span></span><span></span><span></span></div><span class="code-filename">উদাহরণ</span><button class="copy-btn">কপি করুন</button></div>
+        <pre><code># /old-page কে /new-page-এ পাঠানো (301 = স্থায়ী রিডাইরেক্ট)
+rewrite ^/old-page$ /new-page permanent;
+
+# ডাইনামিক প্যাটার্ন: /product/123 → /products.php?id=123
+rewrite ^/product/(\d+)$ /products.php?id=$1 last;</code></pre>
+      </div>
+
+      <div class="tbl-wrap">
+        <table>
+          <thead><tr><th>ফ্ল্যাগ</th><th>অর্থ</th></tr></thead>
+          <tbody>
+            <tr><td><code>last</code></td><td>rewrite শেষে location ম্যাচিং আবার চালানো হয় নতুন URL দিয়ে</td></tr>
+            <tr><td><code>break</code></td><td>rewrite-এর পর বর্তমান location-এই থেকে যাওয়া, আর ম্যাচ করা হয় না</td></tr>
+            <tr><td><code>redirect</code></td><td>ক্লায়েন্টকে 302 (সাময়িক) রিডাইরেক্ট রেসপন্স পাঠানো</td></tr>
+            <tr><td><code>permanent</code></td><td>ক্লায়েন্টকে 301 (স্থায়ী) রিডাইরেক্ট রেসপন্স পাঠানো</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h2><span class="num">07</span><code>return</code> — সহজ রিডাইরেক্ট/রেসপন্স</h2>
+      <p>শুধু একটি রিডাইরেক্ট বা নির্দিষ্ট স্ট্যাটাস কোড ফেরত দিতে হলে <code>rewrite</code>-এর চেয়ে <code>return</code> সহজ ও দ্রুত।</p>
+
+      <div class="code-block">
+        <div class="code-head"><div class="code-dots"><span></span><span></span><span></span></div><span class="code-filename">উদাহরণ</span><button class="copy-btn">কপি করুন</button></div>
+        <pre><code>location /old-blog {
+    return 301 https://example.com/blog;   # সরাসরি রিডাইরেক্ট
+}
+
+location /maintenance {
+    return 503 "সাইট বর্তমানে রক্ষণাবেক্ষণাধীন";   # নির্দিষ্ট স্ট্যাটাস + বডি
+}</code></pre>
+      </div>
+
+      <div class="callout note">
+        <div class="icon">i</div>
+        <div class="body"><p>শুধুমাত্র রিডাইরেক্ট করতে হলে সবসময় <code>rewrite ... permanent;</code>-এর বদলে <code>return 301 ...;</code> ব্যবহার করুন — এটি সহজ, পড়তে স্পষ্ট এবং সামান্য দ্রুত (regex ইঞ্জিন প্রসেস করতে হয় না)।</p></div>
+      </div>
+
+      <div class="pn-nav" id="pn-nav"></div>
+    </div>
+  </main>
+</div>
+<script src="../js/nav-data.js"></script>
+<script src="../js/main.js"></script>
+<script>document.addEventListener("DOMContentLoaded", () => CourseUI.renderPrevNext("ch04"));</script>
+</body>
+</html>

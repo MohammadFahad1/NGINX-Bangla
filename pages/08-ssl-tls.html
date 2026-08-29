@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SSL/TLS ও HTTPS — Nginx বাংলা কোর্স</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Tiro+Bangla&family=Hind+Siliguri:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../css/style.css">
+</head>
+<body>
+<div class="progress-bar" id="progress-bar"></div>
+<header class="topbar"><button class="menu-btn" id="menu-btn" aria-label="মেনু"><span></span></button><div class="brand"><span style="color:var(--teal)">N</span>ginx&nbsp;বাংলা</div></header>
+<div class="layout">
+  <aside class="sidebar"><nav id="sidebar-nav"></nav></aside>
+  <main class="content">
+    <div class="content-inner">
+      <div class="crumbs">Nginx বাংলা <span class="sep">/</span> পর্ব ৩ <span class="sep">/</span> <span class="cur">SSL/TLS ও HTTPS</span></div>
+      <span class="chapter-tag">অধ্যায় ০৮ · মধ্যম → অ্যাডভান্সড</span>
+      <h1 class="page-title">SSL/TLS ও HTTPS</h1>
+      <p class="page-desc">বিনামূল্যে SSL সার্টিফিকেট নেওয়া থেকে শুরু করে HTTPS-এর জন্য প্রোডাকশন-গ্রেড কনফিগারেশন — এই অধ্যায় শেষে আপনার সাইট নিরাপদে HTTPS-এ চলবে।</p>
+
+      <h2><span class="num">01</span>কেন HTTPS বাধ্যতামূলক</h2>
+      <p>HTTPS ক্লায়েন্ট ও সার্ভারের মধ্যেকার ডেটা এনক্রিপ্ট করে — পাসওয়ার্ড, টোকেন, ব্যক্তিগত তথ্য কেউ মাঝপথে পড়তে বা পরিবর্তন করতে পারে না। আধুনিক ব্রাউজার HTTP সাইটে "Not Secure" সতর্কতা দেখায়, এবং সার্চ ইঞ্জিন র‍্যাংকিং-এও HTTPS প্রভাব ফেলে।</p>
+
+      <h2><span class="num">02</span>Let's Encrypt দিয়ে ফ্রি SSL সার্টিফিকেট</h2>
+      <p><strong>Let's Encrypt</strong> একটি ফ্রি, স্বয়ংক্রিয় সার্টিফিকেট অথরিটি। <code>certbot</code> টুল দিয়ে সার্টিফিকেট নেওয়া ও Nginx কনফিগার করা প্রায় সম্পূর্ণ স্বয়ংক্রিয়।</p>
+
+      <div class="code-block">
+        <div class="code-head"><div class="code-dots"><span></span><span></span><span></span></div><span class="code-filename">terminal — Ubuntu/Debian</span><button class="copy-btn">কপি করুন</button></div>
+        <pre><code># certbot ইনস্টল করা
+sudo apt install certbot python3-certbot-nginx -y
+
+# সার্টিফিকেট নেওয়া ও Nginx কনফিগ স্বয়ংক্রিয়ভাবে আপডেট করা
+sudo certbot --nginx -d example.com -d www.example.com
+
+# টেস্ট রিনিউয়াল (মেয়াদ ফুরানোর আগে স্বয়ংক্রিয়ভাবে রিনিউ হয় কিনা যাচাই)
+sudo certbot renew --dry-run</code></pre>
+      </div>
+
+      <div class="callout tip">
+        <div class="icon">TIP</div>
+        <div class="body"><p><code>certbot --nginx</code> চালালে এটি স্বয়ংক্রিয়ভাবে আপনার <code>server</code> ব্লক খুঁজে বের করে সেখানে <code>listen 443 ssl;</code>, সার্টিফিকেট পাথ, এবং HTTP→HTTPS রিডাইরেক্ট যোগ করে দেয়। certbot নিজে থেকেই একটি cron job/systemd timer সেট করে রাখে, তাই সার্টিফিকেট (৯০ দিন মেয়াদি) স্বয়ংক্রিয়ভাবে রিনিউ হতে থাকে — কিছু করার দরকার নেই।</p></div>
+      </div>
+
+      <h2><span class="num">03</span>ম্যানুয়াল SSL কনফিগারেশন</h2>
+      <p>certbot স্বয়ংক্রিয়ভাবে যা করে, তা বুঝে নেওয়া গুরুত্বপূর্ণ — কারণ এটি নিজে থেকে কনফিগার করা বা ডিবাগ করা লাগতে পারে।</p>
+
+      <div class="code-block">
+        <div class="code-head"><div class="code-dots"><span></span><span></span><span></span></div><span class="code-filename">উদাহরণ</span><button class="copy-btn">কপি করুন</button></div>
+        <pre><code>server {
+    listen 443 ssl;
+    server_name example.com;
+
+    ssl_certificate     /etc/letsencrypt/live/example.com/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/example.com/privkey.pem;
+
+    location / {
+        proxy_pass http://127.0.0.1:8000;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-Proto $scheme;
+    }
+}
+
+# HTTP-এর সব রিকোয়েস্ট HTTPS-এ রিডাইরেক্ট করা
+server {
+    listen 80;
+    server_name example.com;
+    return 301 https://$host$request_uri;
+}</code></pre>
+      </div>
+
+      <h2><span class="num">04</span>আধুনিক, নিরাপদ TLS কনফিগারেশন</h2>
+      <p>শুধু সার্টিফিকেট যোগ করলেই যথেষ্ট নয় — পুরনো, দুর্বল প্রোটোকল/সাইফার বন্ধ রাখা নিরাপত্তার জন্য গুরুত্বপূর্ণ।</p>
+
+      <div class="code-block">
+        <div class="code-head"><div class="code-dots"><span></span><span></span><span></span></div><span class="code-filename">উদাহরণ — প্রোডাকশন-রেডি SSL সেটিংস</span><button class="copy-btn">কপি করুন</button></div>
+        <pre><code>server {
+    listen 443 ssl;
+    server_name example.com;
+
+    ssl_certificate     /etc/letsencrypt/live/example.com/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/example.com/privkey.pem;
+
+    # শুধুমাত্র আধুনিক, নিরাপদ প্রোটোকল ব্যবহার করা (পুরনো TLS 1.0/1.1 বন্ধ)
+    ssl_protocols TLSv1.2 TLSv1.3;
+    ssl_prefer_server_ciphers off;   # TLS 1.3-এ ক্লায়েন্টের পছন্দকে প্রাধান্য দেওয়াই সুপারিশকৃত
+
+    # সেশন ক্যাশিং — বারবার হ্যান্ডশেক এড়িয়ে দ্রুততর করে
+    ssl_session_cache shared:SSL:10m;
+    ssl_session_timeout 1d;
+    ssl_session_tickets off;
+
+    location / {
+        proxy_pass http://127.0.0.1:8000;
+    }
+}</code></pre>
+      </div>
+
+      <div class="callout note">
+        <div class="icon">i</div>
+        <div class="body"><p>নিজে থেকে সাইফার লিস্ট ম্যানুয়ালি লেখার বদলে <a href="https://ssl-config.mozilla.org/" target="_blank" rel="noopener">Mozilla SSL Configuration Generator</a> ব্যবহার করা ভালো — এটি সবসময় আপ-টু-ডেট, নিরাপদ কনফিগারেশন জেনারেট করে দেয় (Modern/Intermediate/Old — তিন লেভেলের কম্প্যাটিবিলিটি বেছে নেওয়া যায়)।</p></div>
+      </div>
+
+      <h2><span class="num">05</span>HSTS — ব্রাউজারকে HTTPS বাধ্য করা</h2>
+      <p><strong>HSTS (HTTP Strict Transport Security)</strong> হেডার ব্রাউজারকে বলে দেয় যে ভবিষ্যতে এই ডোমেইনে কখনো প্লেইন HTTP দিয়ে চেষ্টা না করতে — এমনকি ইউজার সরাসরি <code>http://</code> টাইপ করলেও ব্রাউজার নিজে থেকেই HTTPS-এ পাঠাবে।</p>
+
+      <div class="code-block">
+        <div class="code-head"><div class="code-dots"><span></span><span></span><span></span></div><span class="code-filename">443 ssl সার্ভার ব্লকে</span><button class="copy-btn">কপি করুন</button></div>
+        <pre><code>add_header Strict-Transport-Security "max-age=31536000; includeSubDomains" always;</code></pre>
+      </div>
+
+      <div class="callout warn">
+        <div class="icon">⚠</div>
+        <div class="body"><p>HSTS হেডার একবার ব্রাউজার ক্যাশ করে ফেললে <code>max-age</code>-এর মেয়াদ (উদাহরণে ১ বছর) পুরোপুরি চলে না গেলে সহজে বদলানো যায় না। প্রথমে ছোট <code>max-age</code> (যেমন কয়েক ঘণ্টা) দিয়ে টেস্ট করে, নিশ্চিত হয়ে তারপর বড় মেয়াদে যাওয়াই নিরাপদ।</p></div>
+      </div>
+
+      <h2><span class="num">06</span>HTTP/2 সক্রিয় করা</h2>
+      <p>HTTP/2 একই কানেকশনে একাধিক রিকোয়েস্ট সমান্তরালে পাঠাতে পারে (multiplexing) — সাধারণত HTTPS-এর সাথে একসাথেই সক্রিয় করা হয়, কার্যত বিনামূল্যে একটি পারফরম্যান্স উন্নতি।</p>
+
+      <div class="code-block">
+        <div class="code-head"><div class="code-dots"><span></span><span></span><span></span></div><span class="code-filename">উদাহরণ</span><button class="copy-btn">কপি করুন</button></div>
+        <pre><code>server {
+    listen 443 ssl;
+    http2 on;
+    server_name example.com;
+    # ...
+}</code></pre>
+      </div>
+
+      <h2><span class="num">07</span>সম্পূর্ণ প্রোডাকশন-রেডি SSL কনফিগ (সারাংশ)</h2>
+      <div class="code-block">
+        <div class="code-head"><div class="code-dots"><span></span><span></span><span></span></div><span class="code-filename">/etc/nginx/sites-available/example.com.conf</span><button class="copy-btn">কপি করুন</button></div>
+        <pre><code>server {
+    listen 80;
+    server_name example.com www.example.com;
+    return 301 https://$host$request_uri;
+}
+
+server {
+    listen 443 ssl;
+    http2 on;
+    server_name example.com www.example.com;
+
+    ssl_certificate     /etc/letsencrypt/live/example.com/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/example.com/privkey.pem;
+    ssl_protocols TLSv1.2 TLSv1.3;
+    ssl_session_cache shared:SSL:10m;
+    ssl_session_timeout 1d;
+
+    add_header Strict-Transport-Security "max-age=31536000; includeSubDomains" always;
+
+    location / {
+        proxy_pass http://127.0.0.1:8000;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+    }
+}</code></pre>
+      </div>
+
+      <div class="pn-nav" id="pn-nav"></div>
+    </div>
+  </main>
+</div>
+<script src="../js/nav-data.js"></script>
+<script src="../js/main.js"></script>
+<script>document.addEventListener("DOMContentLoaded", () => CourseUI.renderPrevNext("ch08"));</script>
+</body>
+</html>

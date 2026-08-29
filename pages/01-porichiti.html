@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ভূমিকা ও ইনস্টলেশন — Nginx বাংলা কোর্স</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Tiro+Bangla&family=Hind+Siliguri:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../css/style.css">
+</head>
+<body>
+<div class="progress-bar" id="progress-bar"></div>
+<header class="topbar"><button class="menu-btn" id="menu-btn" aria-label="মেনু"><span></span></button><div class="brand"><span style="color:var(--teal)">N</span>ginx&nbsp;বাংলা</div></header>
+<div class="layout">
+  <aside class="sidebar"><nav id="sidebar-nav"></nav></aside>
+  <main class="content">
+    <div class="content-inner">
+      <div class="crumbs">Nginx বাংলা <span class="sep">/</span> পর্ব ১ <span class="sep">/</span> <span class="cur">ভূমিকা ও ইনস্টলেশন</span></div>
+      <span class="chapter-tag">অধ্যায় ০১ · বেসিক</span>
+      <h1 class="page-title">ভূমিকা ও ইনস্টলেশন</h1>
+      <p class="page-desc">Nginx আসলে কী, কেন এটা বিশ্বের সবচেয়ে জনপ্রিয় ওয়েব সার্ভার, এবং আপনার মেশিনে কীভাবে ইনস্টল করবেন — শুরু করা যাক।</p>
+
+      <h2><span class="num">01</span>Nginx আসলে কী?</h2>
+      <p><strong>Nginx</strong> (উচ্চারণ "এঞ্জিন-এক্স") একটি হালকা, উচ্চ-পারফরম্যান্স সফটওয়্যার যা একসাথে চারটি ভূমিকা পালন করতে পারে:</p>
+      <ul>
+        <li><strong>ওয়েব সার্ভার</strong> — সরাসরি স্ট্যাটিক ফাইল (HTML, CSS, JS, ইমেজ) সার্ভ করা</li>
+        <li><strong>রিভার্স প্রক্সি</strong> — ক্লায়েন্টের রিকোয়েস্ট নিয়ে ব্যাকএন্ড অ্যাপ্লিকেশনে (FastAPI, Go, Node) পাঠানো</li>
+        <li><strong>লোড ব্যালেন্সার</strong> — একাধিক ব্যাকএন্ড সার্ভারের মধ্যে ট্রাফিক ভাগ করে দেওয়া</li>
+        <li><strong>ক্যাশিং সার্ভার</strong> — ঘন ঘন অনুরোধ করা রেসপন্স সাময়িকভাবে সংরক্ষণ করে দ্রুত ফেরত দেওয়া</li>
+      </ul>
+
+      <p>বাস্তবে প্রায় প্রতিটি প্রোডাকশন ব্যাকএন্ড সিস্টেমে (FastAPI বা Go দিয়ে বানানো হোক) Nginx একটি "গেটওয়ে" হিসেবে সামনে দাঁড়িয়ে থাকে — ক্লায়েন্ট সরাসরি আপনার অ্যাপ্লিকেশন সার্ভারে (uvicorn/Gin) পৌঁছায় না, বরং প্রথমে Nginx-এর মধ্য দিয়ে যায়।</p>
+
+      <div class="callout tip">
+        <div class="icon">TIP</div>
+        <div class="body"><p>যদি আপনি আগে FastAPI বা Go দিয়ে ব্যাকএন্ড বানিয়ে থাকেন, তাহলে ভাবুন — এতদিন আপনি সরাসরি <code>uvicorn</code> বা <code>go run</code> দিয়ে অ্যাপ চালিয়ে টেস্ট করেছেন। প্রোডাকশনে ঠিক এই অ্যাপ্লিকেশনগুলোর সামনে Nginx বসিয়ে দেওয়া হয় — এই কোর্স শেষে আপনি বুঝবেন কীভাবে এবং কেন।</p></div>
+      </div>
+
+      <h2><span class="num">02</span>Nginx কেন এত জনপ্রিয়?</h2>
+      <p>Nginx তৈরি হয়েছিল ২০০৪ সালে, বিশেষভাবে <strong>C10K সমস্যা</strong> (একই সময়ে ১০,০০০+ কানেকশন হ্যান্ডেল করা) সমাধানের জন্য। এর রহস্য এর <strong>ইভেন্ট-ড্রিভেন আর্কিটেকচার</strong>।</p>
+
+      <div class="tbl-wrap">
+        <table>
+          <thead><tr><th>বৈশিষ্ট্য</th><th>Apache (ঐতিহ্যবাহী)</th><th>Nginx</th></tr></thead>
+          <tbody>
+            <tr><td>আর্কিটেকচার</td><td>প্রতি কানেকশনে একটি থ্রেড/প্রসেস</td><td>ইভেন্ট-ড্রিভেন, অ্যাসিঙ্ক্রোনাস</td></tr>
+            <tr><td>মেমোরি ব্যবহার</td><td>বেশি কানেকশনে বেশি মেমোরি লাগে</td><td>হাজার হাজার কানেকশনেও কম, স্থিতিশীল মেমোরি</td></tr>
+            <tr><td>স্ট্যাটিক ফাইল সার্ভিং</td><td>তুলনামূলক ধীর</td><td>অত্যন্ত দ্রুত</td></tr>
+            <tr><td>রিভার্স প্রক্সি/লোড ব্যালেন্সিং</td><td>মডিউল দিয়ে সম্ভব</td><td>মূল ডিজাইনেই বিল্ট-ইন, অত্যন্ত শক্তিশালী</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="callout note">
+        <div class="icon">i</div>
+        <div class="body"><p>Nginx-এর ইভেন্ট-ড্রিভেন মডেল অনেকটা Go-এর গোরুটিন বা Node.js-এর ইভেন্ট লুপের মতোই দর্শনে চলে — একটি ওয়ার্কার প্রসেস একই সময়ে হাজার হাজার কানেকশন হ্যান্ডেল করতে পারে, প্রতিটির জন্য আলাদা থ্রেড না বানিয়ে। এই জন্যই এটি এত রিসোর্স-সাশ্রয়ী।</p></div>
+      </div>
+
+      <h2><span class="num">03</span>ইনস্টলেশন</h2>
+
+      <h3>Ubuntu / Debian</h3>
+      <div class="code-block">
+        <div class="code-head"><div class="code-dots"><span></span><span></span><span></span></div><span class="code-filename">terminal</span><button class="copy-btn">কপি করুন</button></div>
+        <pre><code>sudo apt update
+sudo apt install nginx -y
+
+# ইনস্টলেশন যাচাই
+nginx -v</code></pre>
+      </div>
+
+      <h3>CentOS / RHEL / Fedora</h3>
+      <div class="code-block">
+        <div class="code-head"><div class="code-dots"><span></span><span></span><span></span></div><span class="code-filename">terminal</span><button class="copy-btn">কপি করুন</button></div>
+        <pre><code>sudo dnf install nginx -y
+# পুরনো সিস্টেমে: sudo yum install nginx -y</code></pre>
+      </div>
+
+      <h3>Docker দিয়ে (ডেভেলপমেন্টে সবচেয়ে সহজ)</h3>
+      <div class="code-block">
+        <div class="code-head"><div class="code-dots"><span></span><span></span><span></span></div><span class="code-filename">terminal</span><button class="copy-btn">কপি করুন</button></div>
+        <pre><code>docker run -d -p 8080:80 --name my-nginx nginx:latest
+# ব্রাউজারে http://localhost:8080 ভিজিট করলে ডিফল্ট Nginx ওয়েলকাম পেজ দেখা যাবে</code></pre>
+      </div>
+
+      <h2><span class="num">04</span>সার্ভিস ম্যানেজমেন্ট — <code>systemctl</code></h2>
+      <p>বেশিরভাগ Linux সার্ভারে Nginx একটি সিস্টেম সার্ভিস হিসেবে চলে, যা <code>systemctl</code> দিয়ে নিয়ন্ত্রণ করা হয়।</p>
+
+      <div class="code-block">
+        <div class="code-head"><div class="code-dots"><span></span><span></span><span></span></div><span class="code-filename">terminal</span><button class="copy-btn">কপি করুন</button></div>
+        <pre><code>sudo systemctl start nginx      # Nginx চালু করা
+sudo systemctl stop nginx       # Nginx বন্ধ করা
+sudo systemctl restart nginx    # সম্পূর্ণ রিস্টার্ট (সংক্ষিপ্ত ডাউনটাইম হতে পারে)
+sudo systemctl reload nginx     # কনফিগ রিলোড — কোনো ডাউনটাইম ছাড়াই (সুপারিশকৃত)
+sudo systemctl status nginx     # বর্তমান অবস্থা দেখা
+sudo systemctl enable nginx     # সার্ভার বুট হলে Nginx স্বয়ংক্রিয়ভাবে চালু হবে</code></pre>
+      </div>
+
+      <div class="callout tip">
+        <div class="icon">TIP</div>
+        <div class="body"><p><strong>reload বনাম restart:</strong> কনফিগ পরিবর্তন করার পর সবসময় <code>reload</code> ব্যবহার করুন, <code>restart</code> নয়। <code>reload</code> নতুন ওয়ার্কার প্রসেস চালু করে পুরনোগুলো ধীরে ধীরে বন্ধ করে (graceful) — চলমান কানেকশন বিচ্ছিন্ন হয় না। <code>restart</code> পুরো সার্ভিস বন্ধ করে আবার চালু করে, যা সংক্ষিপ্ত সময়ের জন্য সাইট অ্যাক্সেসযোগ্য না-ও থাকতে পারে।</p></div>
+      </div>
+
+      <h2><span class="num">05</span>গুরুত্বপূর্ণ ফোল্ডার ও ফাইল</h2>
+      <div class="tbl-wrap">
+        <table>
+          <thead><tr><th>পাথ</th><th>কী থাকে</th></tr></thead>
+          <tbody>
+            <tr><td><code>/etc/nginx/nginx.conf</code></td><td>প্রধান কনফিগারেশন ফাইল</td></tr>
+            <tr><td><code>/etc/nginx/sites-available/</code></td><td>প্রতিটি সাইটের কনফিগ (এখানে সংজ্ঞায়িত হয়, কিন্তু সব সক্রিয় না)</td></tr>
+            <tr><td><code>/etc/nginx/sites-enabled/</code></td><td>যেসব সাইট আসলে সক্রিয় (সাধারণত <code>sites-available</code>-এর সিমলিংক)</td></tr>
+            <tr><td><code>/etc/nginx/conf.d/</code></td><td>অতিরিক্ত কনফিগ ফাইল (CentOS-এ প্রধানত এখানেই সাইট কনফিগ রাখা হয়)</td></tr>
+            <tr><td><code>/var/www/html/</code></td><td>স্ট্যাটিক ফাইলের ডিফল্ট রুট ফোল্ডার</td></tr>
+            <tr><td><code>/var/log/nginx/access.log</code></td><td>প্রতিটি রিকোয়েস্টের লগ</td></tr>
+            <tr><td><code>/var/log/nginx/error.log</code></td><td>এরর ও সমস্যা সংক্রান্ত লগ</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="callout warn">
+        <div class="icon">⚠</div>
+        <div class="body"><p>Ubuntu/Debian-এ <code>sites-available</code>/<code>sites-enabled</code> প্যাটার্ন ব্যবহৃত হয় (অধ্যায় ০৩-এ বিস্তারিত), কিন্তু CentOS/RHEL-এ ডিফল্টভাবে <code>conf.d/</code> ফোল্ডারেই সরাসরি <code>.conf</code> ফাইল রাখা হয়। দুটোই কার্যকরীভাবে একই কাজ করে, শুধু ফোল্ডার কনভেনশন আলাদা।</p></div>
+      </div>
+
+      <h2><span class="num">06</span>প্রথম যাচাই</h2>
+      <p>ইনস্টল হয়ে গেলে ব্রাউজারে সার্ভারের IP/ডোমেইন ভিজিট করুন, অথবা টার্মিনাল থেকে:</p>
+
+      <div class="code-block">
+        <div class="code-head"><div class="code-dots"><span></span><span></span><span></span></div><span class="code-filename">terminal</span><button class="copy-btn">কপি করুন</button></div>
+        <pre><code>curl -I http://localhost
+# আউটপুট: HTTP/1.1 200 OK, Server: nginx/1.24.0 ...</code></pre>
+      </div>
+
+      <p>যদি ডিফল্ট "Welcome to nginx!" পেজ দেখা যায়, তাহলে ইনস্টলেশন সফল হয়েছে। পরের অধ্যায়ে আমরা কনফিগ ফাইলের ভেতরের গঠন বুঝবো।</p>
+
+      <div class="pn-nav" id="pn-nav"></div>
+    </div>
+  </main>
+</div>
+<script src="../js/nav-data.js"></script>
+<script src="../js/main.js"></script>
+<script>document.addEventListener("DOMContentLoaded", () => CourseUI.renderPrevNext("ch01"));</script>
+</body>
+</html>

@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>লগিং, মনিটরিং ও ডিবাগিং — Nginx বাংলা কোর্স</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Tiro+Bangla&family=Hind+Siliguri:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../css/style.css">
+</head>
+<body>
+<div class="progress-bar" id="progress-bar"></div>
+<header class="topbar"><button class="menu-btn" id="menu-btn" aria-label="মেনু"><span></span></button><div class="brand"><span style="color:var(--teal)">N</span>ginx&nbsp;বাংলা</div></header>
+<div class="layout">
+  <aside class="sidebar"><nav id="sidebar-nav"></nav></aside>
+  <main class="content">
+    <div class="content-inner">
+      <div class="crumbs">Nginx বাংলা <span class="sep">/</span> পর্ব ৪ <span class="sep">/</span> <span class="cur">লগিং ও ডিবাগিং</span></div>
+      <span class="chapter-tag">অধ্যায় ১৩ · অ্যাডভান্সড</span>
+      <h1 class="page-title">লগিং, মনিটরিং ও ডিবাগিং</h1>
+      <p class="page-desc">শেষ ধাপ — কোনো কিছু ভুল হলে কীভাবে দ্রুত বুঝবেন এবং সমাধান করবেন। এই অধ্যায়ে লগ পড়া, সাধারণ এরর কোড, এবং একটি প্র্যাক্টিক্যাল ডিবাগিং চেকলিস্ট দেওয়া হয়েছে।</p>
+
+      <h2><span class="num">01</span>দুটি প্রধান লগ ফাইল</h2>
+      <div class="tbl-wrap">
+        <table>
+          <thead><tr><th>লগ</th><th>ডিফল্ট পাথ</th><th>কী থাকে</th></tr></thead>
+          <tbody>
+            <tr><td><strong>Access Log</strong></td><td><code>/var/log/nginx/access.log</code></td><td>প্রতিটি সফল রিকোয়েস্টের একটি লাইন — কে, কখন, কী রিকোয়েস্ট করেছে</td></tr>
+            <tr><td><strong>Error Log</strong></td><td><code>/var/log/nginx/error.log</code></td><td>সমস্যা, সতর্কতা, ব্যাকএন্ড কানেকশন ব্যর্থতা ইত্যাদি</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="code-block">
+        <div class="code-head"><div class="code-dots"><span></span><span></span><span></span></div><span class="code-filename">terminal — লাইভ লগ দেখা</span><button class="copy-btn">কপি করুন</button></div>
+        <pre><code>sudo tail -f /var/log/nginx/access.log     # রিয়েলটাইমে নতুন রিকোয়েস্ট দেখা
+sudo tail -f /var/log/nginx/error.log       # রিয়েলটাইমে এরর দেখা
+sudo tail -n 100 /var/log/nginx/error.log   # সর্বশেষ ১০০ লাইন</code></pre>
+      </div>
+
+      <h2><span class="num">02</span>Log Format কাস্টমাইজ করা</h2>
+      <p>ডিফল্ট লগ ফরম্যাটের বাইরেও প্রয়োজনীয় তথ্য (যেমন কতক্ষণ সময় লেগেছে, ক্যাশ স্ট্যাটাস) যোগ করা যায়।</p>
+
+      <div class="code-block">
+        <div class="code-head"><div class="code-dots"><span></span><span></span><span></span></div><span class="code-filename">http ব্লকে</span><button class="copy-btn">কপি করুন</button></div>
+        <pre><code>http {
+    log_format detailed '$remote_addr - $status "$request" '
+                         'rt=$request_time uct="$upstream_connect_time" '
+                         'urt="$upstream_response_time" '
+                         'cache=$upstream_cache_status';
+
+    access_log /var/log/nginx/access.log detailed;
+}</code></pre>
+      </div>
+
+      <div class="tbl-wrap">
+        <table>
+          <thead><tr><th>ভ্যারিয়েবল</th><th>অর্থ</th></tr></thead>
+          <tbody>
+            <tr><td><code>$request_time</code></td><td>Nginx রিকোয়েস্ট গ্রহণ থেকে সম্পূর্ণ রেসপন্স পাঠানো পর্যন্ত মোট সময়</td></tr>
+            <tr><td><code>$upstream_response_time</code></td><td>শুধু ব্যাকএন্ড অ্যাপ্লিকেশন রেসপন্স দিতে কত সময় নিয়েছে — ধীরগতির এন্ডপয়েন্ট খুঁজে বের করতে অমূল্য</td></tr>
+            <tr><td><code>$upstream_cache_status</code></td><td>HIT/MISS/EXPIRED — ক্যাশিং কাজ করছে কিনা যাচাই করতে (অধ্যায় ০৯)</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="callout tip">
+        <div class="icon">TIP</div>
+        <div class="body"><p><code>$upstream_response_time</code> লগ করা শুরু করলে খুব সহজে বুঝতে পারবেন সমস্যাটা Nginx-এর নাকি আপনার FastAPI/Go ব্যাকএন্ডের — যদি এই সময় বেশি হয়, সমস্যা ব্যাকএন্ড অ্যাপ্লিকেশনে (স্লো ডেটাবেজ কুয়েরি, ইত্যাদি), Nginx-এ নয়।</p></div>
+      </div>
+
+      <h2><span class="num">03</span>Log Rotation</h2>
+      <p>লগ ফাইল সীমাহীন বড় হতে থাকলে একদিন ডিস্ক পূর্ণ হয়ে যাবে। বেশিরভাগ Linux ডিস্ট্রিবিউশনে <code>logrotate</code> স্বয়ংক্রিয়ভাবে এটি ম্যানেজ করে (Nginx ইনস্টলের সাথেই এটি প্রি-কনফিগার করা থাকে)।</p>
+
+      <div class="code-block">
+        <div class="code-head"><div class="code-dots"><span></span><span></span><span></span></div><span class="code-filename">/etc/logrotate.d/nginx</span><button class="copy-btn">কপি করুন</button></div>
+        <pre><code>/var/log/nginx/*.log {
+    daily
+    missingok
+    rotate 14              # ১৪ দিনের লগ সংরক্ষণ করা
+    compress
+    delaycompress
+    notifempty
+    sharedscripts
+    postrotate
+        [ -f /var/run/nginx.pid ] && kill -USR1 `cat /var/run/nginx.pid`
+    endscript
+}</code></pre>
+      </div>
+
+      <h2><span class="num">04</span>সাধারণ এরর কোড ও তাদের কারণ</h2>
+
+      <h3>502 Bad Gateway</h3>
+      <p>সবচেয়ে সাধারণ এরর — Nginx ব্যাকএন্ডের সাথে যোগাযোগ করতে ব্যর্থ হয়েছে।</p>
+      <div class="tbl-wrap">
+        <table>
+          <thead><tr><th>সম্ভাব্য কারণ</th><th>সমাধান</th></tr></thead>
+          <tbody>
+            <tr><td>ব্যাকএন্ড অ্যাপ্লিকেশন (uvicorn/gin) চলছেই না</td><td><code>systemctl status</code> বা <code>docker ps</code> দিয়ে যাচাই করা</td></tr>
+            <tr><td><code>proxy_pass</code>-এ ভুল পোর্ট/হোস্ট</td><td>কনফিগে পোর্ট নাম্বার আবার চেক করা</td></tr>
+            <tr><td>ব্যাকএন্ড ক্র্যাশ করেছে বা রিস্টার্ট হচ্ছে</td><td>ব্যাকএন্ডের নিজস্ব লগ/এরর চেক করা</td></tr>
+            <tr><td>ফায়ারওয়াল ব্যাকএন্ড পোর্ট ব্লক করছে</td><td><code>curl http://127.0.0.1:8000</code> দিয়ে সরাসরি ব্যাকএন্ড টেস্ট করা</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h3>504 Gateway Timeout</h3>
+      <p>Nginx ব্যাকএন্ডের সাথে যোগাযোগ করতে পেরেছে, কিন্তু নির্দিষ্ট সময়ের মধ্যে রেসপন্স পায়নি।</p>
+      <div class="code-block">
+        <div class="code-head"><div class="code-dots"><span></span><span></span><span></span></div><span class="code-filename">সমাধান — টাইমআউট বাড়ানো (যদি বৈধ কারণে দরকার হয়)</span><button class="copy-btn">কপি করুন</button></div>
+        <pre><code>location /api/reports/ {
+    proxy_pass http://backend_servers;
+    proxy_read_timeout 300s;   # দীর্ঘ রিপোর্ট জেনারেশনের মতো এন্ডপয়েন্টে বেশি সময় দেওয়া
+}</code></pre>
+      </div>
+      <div class="callout warn">
+        <div class="icon">⚠</div>
+        <div class="body"><p>টাইমআউট বাড়ানোর আগে ভাবুন — কেন ব্যাকএন্ড এত ধীর? প্রায়ই আসল সমস্যা একটি অদক্ষ ডেটাবেজ কুয়েরি বা N+1 সমস্যা (FastAPI/Go কোর্সে আলোচিত), যা টাইমআউট বাড়িয়ে "সমাধান" না করে মূল কারণ ঠিক করাই ভালো।</p></div>
+      </div>
+
+      <h3>413 Request Entity Too Large</h3>
+      <p><code>client_max_body_size</code>-এর চেয়ে বড় রিকোয়েস্ট বডি পাঠানো হয়েছে (অধ্যায় ১০)।</p>
+      <div class="code-block">
+        <div class="code-head"><div class="code-dots"><span></span><span></span><span></span></div><span class="code-filename">সমাধান</span><button class="copy-btn">কপি করুন</button></div>
+        <pre><code>location /api/upload {
+    client_max_body_size 50m;   # শুধু আপলোড এন্ডপয়েন্টে বাড়ানো, গ্লোবালি না
+    proxy_pass http://backend_servers;
+}</code></pre>
+      </div>
+
+      <h3>499 Client Closed Request</h3>
+      <p>ক্লায়েন্ট (ব্রাউজার) রেসপন্স আসার আগেই কানেকশন বন্ধ করে দিয়েছে — সাধারণত ইউজার পেজ বন্ধ করে দেওয়া বা খুব ধীর ব্যাকএন্ডের কারণে হয়। এটি Nginx-নির্দিষ্ট একটি নন-স্ট্যান্ডার্ড কোড।</p>
+
+      <h2><span class="num">05</span><code>stub_status</code> — বেসিক রিয়েলটাইম মনিটরিং</h2>
+      <p>Nginx-এর বিল্ট-ইন স্ট্যাটাস মডিউল দিয়ে বর্তমান কানেকশন সংখ্যা ইত্যাদি সংক্ষিপ্তভাবে দেখা যায়।</p>
+
+      <div class="code-block">
+        <div class="code-head"><div class="code-dots"><span></span><span></span><span></span></div><span class="code-filename">server ব্লকে</span><button class="copy-btn">কপি করুন</button></div>
+        <pre><code>location /nginx_status {
+    stub_status;
+    allow 127.0.0.1;    # শুধু লোকালহোস্ট থেকে অ্যাক্সেসযোগ্য
+    deny all;
+}</code></pre>
+      </div>
+
+      <div class="code-block">
+        <div class="code-head"><div class="code-dots"><span></span><span></span><span></span></div><span class="code-filename">terminal</span><button class="copy-btn">কপি করুন</button></div>
+        <pre><code>curl http://127.0.0.1/nginx_status
+
+# আউটপুট:
+# Active connections: 42
+# server accepts handled requests
+#  1200 1200 3400
+# Reading: 0 Writing: 5 Waiting: 37</code></pre>
+      </div>
+
+      <p>প্রোডাকশন-গ্রেড মনিটরিং-এর জন্য এই ডেটা Prometheus-এর <code>nginx-prometheus-exporter</code> দিয়ে স্ক্র্যাপ করে Grafana ড্যাশবোর্ডে ভিজুয়ালাইজ করা যায় — বড় সিস্টেমে এটিই সাধারণ প্র্যাকটিস।</p>
+
+      <h2><span class="num">06</span>ডিবাগ-লেভেল লগিং সক্রিয় করা</h2>
+      <p>জটিল সমস্যায় (যেমন rewrite নিয়ম কাজ করছে না) খুব বিস্তারিত লগ দরকার হতে পারে।</p>
+
+      <div class="code-block">
+        <div class="code-head"><div class="code-dots"><span></span><span></span><span></span></div><span class="code-filename">nginx.conf</span><button class="copy-btn">কপি করুন</button></div>
+        <pre><code>error_log /var/log/nginx/error.log debug;</code></pre>
+      </div>
+
+      <div class="callout warn">
+        <div class="icon">⚠</div>
+        <div class="body"><p><code>debug</code> লেভেল লগিং প্রচুর ডেটা তৈরি করে এবং সামান্য পারফরম্যান্স খরচ যোগ করে — শুধু সমস্যা ডিবাগ করার সময়ে সাময়িকভাবে চালু করুন, প্রোডাকশনে স্থায়ীভাবে রাখবেন না। সাধারণ প্রোডাকশন লেভেল হলো <code>warn</code> বা <code>error</code>।</p></div>
+      </div>
+
+      <h2><span class="num">07</span>সিস্টেমেটিক ডিবাগিং চেকলিস্ট</h2>
+      <p>সাইট কাজ না করলে এই ধাপগুলো ক্রমানুসারে চেক করুন:</p>
+
+      <ol>
+        <li><strong>কনফিগ সিনট্যাক্স ঠিক আছে?</strong> — <code>sudo nginx -t</code></li>
+        <li><strong>Nginx আসলে চলছে?</strong> — <code>sudo systemctl status nginx</code></li>
+        <li><strong>সঠিক পোর্টে শুনছে?</strong> — <code>sudo ss -tlnp | grep nginx</code></li>
+        <li><strong>ব্যাকএন্ড সরাসরি কাজ করছে?</strong> — <code>curl http://127.0.0.1:8000</code> (Nginx এড়িয়ে সরাসরি)</li>
+        <li><strong>error.log-এ কী লেখা আছে?</strong> — <code>sudo tail -50 /var/log/nginx/error.log</code></li>
+        <li><strong>ফায়ারওয়াল পোর্ট খোলা?</strong> — <code>sudo ufw status</code></li>
+        <li><strong>DNS সঠিক IP নির্দেশ করছে?</strong> — <code>dig example.com</code> বা <code>nslookup example.com</code></li>
+        <li><strong>ফাইল পারমিশন ঠিক আছে?</strong> — Nginx worker ইউজারের (সাধারণত <code>www-data</code>) ফাইল পড়ার অনুমতি আছে কিনা</li>
+      </ol>
+
+      <div class="callout note">
+        <div class="icon">🎓</div>
+        <div class="body"><p><strong>অভিনন্দন!</strong> এই ১৩টি অধ্যায় শেষ করার মানে আপনি এখন Nginx দিয়ে একটি সম্পূর্ণ প্রোডাকশন-রেডি ইনফ্রাস্ট্রাকচার — কনফিগারেশন, রিভার্স প্রক্সি, লোড ব্যালেন্সিং, SSL, ক্যাশিং, সিকিউরিটি ও WebSocket সাপোর্টসহ — ডিজাইন ও পরিচালনা করতে সক্ষম। এখন FastAPI বা Go কোর্সে বানানো আপনার নিজের ব্যাকএন্ডের সামনে Nginx বসিয়ে সম্পূর্ণ একটি প্রোডাকশন সিস্টেম নিজে হাতে দাঁড় করানোর সময়!</p></div>
+      </div>
+
+      <div class="pn-nav" id="pn-nav"></div>
+    </div>
+  </main>
+</div>
+<script src="../js/nav-data.js"></script>
+<script src="../js/main.js"></script>
+<script>document.addEventListener("DOMContentLoaded", () => CourseUI.renderPrevNext("ch13"));</script>
+</body>
+</html>

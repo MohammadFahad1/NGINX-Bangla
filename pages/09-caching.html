@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ক্যাশিং — Nginx বাংলা কোর্স</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Tiro+Bangla&family=Hind+Siliguri:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../css/style.css">
+</head>
+<body>
+<div class="progress-bar" id="progress-bar"></div>
+<header class="topbar"><button class="menu-btn" id="menu-btn" aria-label="মেনু"><span></span></button><div class="brand"><span style="color:var(--teal)">N</span>ginx&nbsp;বাংলা</div></header>
+<div class="layout">
+  <aside class="sidebar"><nav id="sidebar-nav"></nav></aside>
+  <main class="content">
+    <div class="content-inner">
+      <div class="crumbs">Nginx বাংলা <span class="sep">/</span> পর্ব ৩ <span class="sep">/</span> <span class="cur">ক্যাশিং</span></div>
+      <span class="chapter-tag">অধ্যায় ০৯ · অ্যাডভান্সড</span>
+      <h1 class="page-title">ক্যাশিং</h1>
+      <p class="page-desc">Nginx শুধু ব্রাউজার ক্যাশিং হেডার পাঠায় না — নিজেই ব্যাকএন্ডের রেসপন্স সাময়িকভাবে সংরক্ষণ করে বারবার একই ভারী কাজ এড়াতে পারে। এই অধ্যায়ে <code>proxy_cache</code> সিস্টেম শেখানো হয়েছে।</p>
+
+      <h2><span class="num">01</span>প্রক্সি ক্যাশিং কী এবং কেন</h2>
+      <p>ধরুন <code>/api/products</code> এন্ডপয়েন্ট প্রতি সেকেন্ডে শতবার কল হচ্ছে, কিন্তু ডেটা প্রতি মিনিটে একবার পরিবর্তন হয়। প্রতিটি রিকোয়েস্টে ব্যাকএন্ড/ডেটাবেজে যাওয়ার বদলে, Nginx প্রথম রেসপন্সটি একটি নির্দিষ্ট সময়ের জন্য সংরক্ষণ করে রাখতে পারে এবং পরবর্তী রিকোয়েস্টগুলোতে সরাসরি সেটাই ফেরত দিতে পারে — ব্যাকএন্ডে না গিয়েই।</p>
+
+      <div class="callout tip">
+        <div class="icon">TIP</div>
+        <div class="body"><p>এই কনসেপ্টটা FastAPI/Go কোর্সে শেখানো Redis <strong>ক্যাশ-অ্যাসাইড প্যাটার্নের</strong> সাথে সম্পর্কিত, কিন্তু ভিন্ন স্তরে কাজ করে — Redis ক্যাশিং হয় অ্যাপ্লিকেশন কোডের ভেতরে, আর Nginx ক্যাশিং হয় তার সম্পূর্ণ বাইরে, নেটওয়ার্ক লেয়ারে। দুটো একসাথে ব্যবহার করাও সম্পূর্ণ স্বাভাবিক — Nginx ক্যাশ মিস করলে ব্যাকএন্ডে যাবে, যেটা নিজে আবার Redis চেক করতে পারে।</p></div>
+      </div>
+
+      <h2><span class="num">02</span>ক্যাশ জোন সংজ্ঞায়িত করা</h2>
+      <div class="code-block">
+        <div class="code-head"><div class="code-dots"><span></span><span></span><span></span></div><span class="code-filename">http ব্লকে (nginx.conf)</span><button class="copy-btn">কপি করুন</button></div>
+        <pre><code>http {
+    proxy_cache_path /var/cache/nginx
+        levels=1:2                    # ডিস্কে সাব-ফোল্ডার গঠন (পারফরম্যান্সের জন্য)
+        keys_zone=api_cache:10m        # নাম ও মেমোরিতে key স্টোরেজের সাইজ (10MB ≈ প্রায় ৮০,০০০ key)
+        max_size=1g                    # ডিস্কে সর্বোচ্চ ক্যাশ সাইজ
+        inactive=60m                    # ৬০ মিনিট অ্যাক্সেস না হলে ক্যাশ থেকে বাদ
+        use_temp_path=off;
+}</code></pre>
+      </div>
+
+      <h2><span class="num">03</span>নির্দিষ্ট location-এ ক্যাশ সক্রিয় করা</h2>
+      <div class="code-block">
+        <div class="code-head"><div class="code-dots"><span></span><span></span><span></span></div><span class="code-filename">উদাহরণ</span><button class="copy-btn">কপি করুন</button></div>
+        <pre><code>location /api/products {
+    proxy_pass http://backend_servers;
+    proxy_cache api_cache;                 # উপরে সংজ্ঞায়িত জোনের নাম
+    proxy_cache_valid 200 5m;               # সফল (200) রেসপন্স ৫ মিনিট ক্যাশে রাখা
+    proxy_cache_valid 404 1m;               # 404 রেসপন্সও ক্যাশ করা যায়, কম সময়ের জন্য
+    proxy_cache_key "$scheme$request_method$host$request_uri";
+
+    add_header X-Cache-Status $upstream_cache_status;   # ডিবাগিং-এর জন্য — HIT/MISS/EXPIRED দেখাবে
+}</code></pre>
+      </div>
+
+      <p><code>X-Cache-Status</code> হেডার ব্রাউজারের ডেভেলপার টুলসে দেখা যাবে — এটি ডিবাগিং-এ অত্যন্ত সহায়ক:</p>
+
+      <div class="tbl-wrap">
+        <table>
+          <thead><tr><th>স্ট্যাটাস</th><th>অর্থ</th></tr></thead>
+          <tbody>
+            <tr><td><code>MISS</code></td><td>ক্যাশে ছিল না, ব্যাকএন্ড থেকে আনা হয়েছে</td></tr>
+            <tr><td><code>HIT</code></td><td>ক্যাশ থেকে সরাসরি সার্ভ হয়েছে, ব্যাকএন্ডে যাওয়া লাগেনি</td></tr>
+            <tr><td><code>EXPIRED</code></td><td>ক্যাশে ছিল কিন্তু মেয়াদ শেষ, নতুন করে আনা হয়েছে</td></tr>
+            <tr><td><code>BYPASS</code></td><td>নির্দিষ্ট শর্তে ক্যাশ এড়িয়ে সরাসরি ব্যাকএন্ডে পাঠানো হয়েছে</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h2><span class="num">04</span>কোন রিকোয়েস্ট ক্যাশ করা উচিত না</h2>
+      <p>সব রেসপন্স ক্যাশযোগ্য না — ব্যক্তিগত/সংবেদনশীল ডেটা (যেমন লগইন করা ইউজারের প্রোফাইল) ভুলবশত অন্য ইউজারকে দেখিয়ে ফেলা মারাত্মক নিরাপত্তা সমস্যা।</p>
+
+      <div class="code-block">
+        <div class="code-head"><div class="code-dots"><span></span><span></span><span></span></div><span class="code-filename">উদাহরণ — শর্তসাপেক্ষে ক্যাশ বাইপাস</span><button class="copy-btn">কপি করুন</button></div>
+        <pre><code>location /api/ {
+    proxy_pass http://backend_servers;
+    proxy_cache api_cache;
+    proxy_cache_valid 200 5m;
+
+    # Authorization হেডার থাকলে (মানে লগইন করা ইউজার), ক্যাশ ব্যবহার/সংরক্ষণ না করা
+    proxy_cache_bypass $http_authorization;
+    proxy_no_cache $http_authorization;
+}
+
+location /api/auth/ {
+    proxy_pass http://backend_servers;
+    # লগইন/অথ এন্ডপয়েন্টে কোনো ক্যাশিং ডাইরেক্টিভই নেই — কখনো ক্যাশ হবে না
+}</code></pre>
+      </div>
+
+      <div class="callout warn">
+        <div class="icon">⚠</div>
+        <div class="body"><p><strong>সবচেয়ে গুরুত্বপূর্ণ নিয়ম:</strong> ইউজার-নির্দিষ্ট (personalized) কোনো রেসপন্স কখনো সরলভাবে ক্যাশ করবেন না, যদি না নিশ্চিতভাবে ক্যাশ-কী-তে ইউজার আইডেন্টিটি অন্তর্ভুক্ত করা হয়। ভুল ক্যাশিং কনফিগারেশন এক ইউজারের ডেটা আরেক ইউজারকে দেখিয়ে দেওয়ার মতো গুরুতর ডেটা লিক ঘটাতে পারে।</p></div>
+      </div>
+
+      <h2><span class="num">05</span>Cache-Control হেডার সম্মান করা</h2>
+      <p>ব্যাকএন্ড অ্যাপ্লিকেশন (FastAPI/Go) নিজেও <code>Cache-Control</code> হেডার পাঠাতে পারে — Nginx ডিফল্টভাবে এটি সম্মান করে, কিন্তু চাইলে ওভাররাইড করা যায়।</p>
+
+      <div class="code-block">
+        <div class="code-head"><div class="code-dots"><span></span><span></span><span></span></div><span class="code-filename">উদাহরণ</span><button class="copy-btn">কপি করুন</button></div>
+        <pre><code>location /api/products {
+    proxy_pass http://backend_servers;
+    proxy_cache api_cache;
+    proxy_ignore_headers Cache-Control;   # ব্যাকএন্ডের Cache-Control উপেক্ষা করে Nginx-এর নিয়ম ব্যবহার
+    proxy_cache_valid 200 5m;
+}</code></pre>
+      </div>
+
+      <h2><span class="num">06</span>মাইক্রোক্যাশিং — সেকেন্ডের জন্য ক্যাশ</h2>
+      <p>খুবই ছোট সময়ের জন্য (১-১০ সেকেন্ড) ক্যাশ করলেও — বিশেষত হাই-ট্রাফিক সাইটে — ব্যাকএন্ডের লোড নাটকীয়ভাবে কমে যায়, অথচ ডেটা কার্যত রিয়েলটাইমই থাকে।</p>
+
+      <div class="code-block">
+        <div class="code-head"><div class="code-dots"><span></span><span></span><span></span></div><span class="code-filename">উদাহরণ</span><button class="copy-btn">কপি করুন</button></div>
+        <pre><code>location /api/live-scores {
+    proxy_pass http://backend_servers;
+    proxy_cache api_cache;
+    proxy_cache_valid 200 2s;    # শুধু ২ সেকেন্ড ক্যাশ — তবুও হাজারো রিকোয়েস্ট একটাই ব্যাকএন্ড কল-এ মেটে
+    proxy_cache_lock on;          # একই সময়ে একাধিক রিকোয়েস্ট একই key-তে এলে, শুধু একটাই ব্যাকএন্ডে যাবে
+}</code></pre>
+      </div>
+
+      <div class="callout note">
+        <div class="icon">i</div>
+        <div class="body"><p><code>proxy_cache_lock on;</code> একটি গুরুত্বপূর্ণ সেটিং — এটি ছাড়া, একই মুহূর্তে হাজারো রিকোয়েস্ট ক্যাশ-মিস অবস্থায় একসাথে ব্যাকএন্ডে আঘাত করতে পারে (একে বলে "thundering herd" সমস্যা)। এই সেটিং সক্রিয় থাকলে শুধু প্রথম রিকোয়েস্টটি ব্যাকএন্ডে যায়, বাকিরা সেই একটি রেসপন্স তৈরি হওয়া পর্যন্ত অপেক্ষা করে।</p></div>
+      </div>
+
+      <h2><span class="num">07</span>ব্রাউজার ক্যাশিং বনাম প্রক্সি ক্যাশিং — পার্থক্য মনে রাখা</h2>
+      <div class="tbl-wrap">
+        <table>
+          <thead><tr><th></th><th>ব্রাউজার ক্যাশিং (অধ্যায় ০৫)</th><th>প্রক্সি ক্যাশিং (এই অধ্যায়)</th></tr></thead>
+          <tbody>
+            <tr><td>কোথায় সংরক্ষিত হয়</td><td>প্রতিটি ইউজারের নিজের ব্রাউজারে</td><td>Nginx সার্ভারে, সব ইউজারের জন্য শেয়ার্ড</td></tr>
+            <tr><td>নিয়ন্ত্রণ</td><td><code>expires</code>/<code>Cache-Control</code> হেডার দিয়ে</td><td><code>proxy_cache_*</code> ডাইরেক্টিভ দিয়ে</td></tr>
+            <tr><td>প্রধান ব্যবহার</td><td>স্ট্যাটিক অ্যাসেট (CSS, JS, ইমেজ)</td><td>ডাইনামিক API রেসপন্স যা ঘন ঘন একই থাকে</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="pn-nav" id="pn-nav"></div>
+    </div>
+  </main>
+</div>
+<script src="../js/nav-data.js"></script>
+<script src="../js/main.js"></script>
+<script>document.addEventListener("DOMContentLoaded", () => CourseUI.renderPrevNext("ch09"));</script>
+</body>
+</html>

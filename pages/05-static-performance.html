@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>স্ট্যাটিক ফাইল ও পারফরম্যান্স — Nginx বাংলা কোর্স</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Tiro+Bangla&family=Hind+Siliguri:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../css/style.css">
+</head>
+<body>
+<div class="progress-bar" id="progress-bar"></div>
+<header class="topbar"><button class="menu-btn" id="menu-btn" aria-label="মেনু"><span></span></button><div class="brand"><span style="color:var(--teal)">N</span>ginx&nbsp;বাংলা</div></header>
+<div class="layout">
+  <aside class="sidebar"><nav id="sidebar-nav"></nav></aside>
+  <main class="content">
+    <div class="content-inner">
+      <div class="crumbs">Nginx বাংলা <span class="sep">/</span> পর্ব ২ <span class="sep">/</span> <span class="cur">স্ট্যাটিক ফাইল ও পারফরম্যান্স</span></div>
+      <span class="chapter-tag">অধ্যায় ০৫ · মধ্যম</span>
+      <h1 class="page-title">স্ট্যাটিক ফাইল সার্ভিং ও পারফরম্যান্স</h1>
+      <p class="page-desc">Nginx স্ট্যাটিক ফাইল সার্ভ করায় অবিশ্বাস্য দ্রুত — এই অধ্যায়ে কীভাবে আরও দ্রুত করা যায়, ব্রাউজার ক্যাশিং, ও gzip কম্প্রেশন কনফিগার করা শেখানো হয়েছে।</p>
+
+      <h2><span class="num">01</span>বেসিক স্ট্যাটিক ফাইল সার্ভিং</h2>
+      <div class="code-block">
+        <div class="code-head"><div class="code-dots"><span></span><span></span><span></span></div><span class="code-filename">উদাহরণ</span><button class="copy-btn">কপি করুন</button></div>
+        <pre><code>server {
+    listen 80;
+    server_name static.example.com;
+    root /var/www/static.example.com;
+    index index.html;
+
+    location / {
+        try_files $uri $uri/ =404;
+    }
+}</code></pre>
+      </div>
+
+      <h2><span class="num">02</span><code>autoindex</code> — ফোল্ডার লিস্টিং</h2>
+      <p>যদি কোনো ফোল্ডারে <code>index.html</code> না থাকে, ডিফল্টভাবে Nginx <code>403 Forbidden</code> দেখায়। <code>autoindex on;</code> দিলে ফাইলের একটি লিস্ট (ডিরেক্টরি লিস্টিং) দেখানো যায় — ফাইল শেয়ারিং সার্ভারে কাজে লাগে, কিন্তু সাধারণ ওয়েবসাইটে নিরাপত্তার কারণে এটি বন্ধ রাখাই ভালো।</p>
+
+      <div class="code-block">
+        <div class="code-head"><div class="code-dots"><span></span><span></span><span></span></div><span class="code-filename">উদাহরণ</span><button class="copy-btn">কপি করুন</button></div>
+        <pre><code>location /downloads/ {
+    autoindex on;
+    autoindex_exact_size off;   # ফাইল সাইজ মানুষের পড়ার উপযোগী ফরম্যাটে (KB, MB) দেখাবে
+}</code></pre>
+      </div>
+
+      <h2><span class="num">03</span>ব্রাউজার ক্যাশিং — <code>expires</code> ও <code>Cache-Control</code></h2>
+      <p>CSS, JS, ইমেজের মতো ফাইল প্রতিটি রিকোয়েস্টে নতুন করে না পাঠিয়ে, ব্রাউজারকে সেগুলো সাময়িকভাবে সংরক্ষণ (ক্যাশ) করার নির্দেশ দেওয়া যায় — এতে পরবর্তী ভিজিটে সাইট অনেক দ্রুত লোড হয় এবং সার্ভারের লোড কমে।</p>
+
+      <div class="code-block">
+        <div class="code-head"><div class="code-dots"><span></span><span></span><span></span></div><span class="code-filename">উদাহরণ</span><button class="copy-btn">কপি করুন</button></div>
+        <pre><code>location ~* \.(css|js|jpg|jpeg|png|gif|ico|svg|woff2)$ {
+    expires 30d;                              # ৩০ দিনের জন্য ক্যাশ করার নির্দেশ
+    add_header Cache-Control "public, immutable";
+}
+
+location ~* \.(html)$ {
+    expires -1;                                # HTML সাধারণত ক্যাশ না করাই ভালো — কনটেন্ট পরিবর্তন হতে পারে
+    add_header Cache-Control "no-cache";
+}</code></pre>
+      </div>
+
+      <div class="callout tip">
+        <div class="icon">TIP</div>
+        <div class="body"><p><strong>ক্যাশ-বাস্টিং কৌশল:</strong> CSS/JS ফাইলের নামে একটি হ্যাশ বা ভার্সন যুক্ত করুন (যেমন <code>app.a3f92c.js</code>) — বেশিরভাগ আধুনিক বিল্ড টুল (Vite, Webpack) এটি স্বয়ংক্রিয়ভাবে করে। এতে দীর্ঘ ক্যাশ টাইম (<code>immutable</code>) ব্যবহার করেও নতুন ডিপ্লয়মেন্টে ইউজার সবসময় নতুন ফাইল পাবে, কারণ ফাইলের নামই পরিবর্তন হয়ে যায়।</p></div>
+      </div>
+
+      <h2><span class="num">04</span>Gzip কম্প্রেশন</h2>
+      <p>টেক্সট-ভিত্তিক ফাইল (HTML, CSS, JS, JSON) কম্প্রেস করে পাঠালে ফাইল সাইজ অনেক কমে যায় (প্রায়ই ৭০-৮০%), ফলে দ্রুত লোড হয়। ব্রাউজার নিজেই এটি স্বয়ংক্রিয়ভাবে ডিকম্প্রেস করে।</p>
+
+      <div class="code-block">
+        <div class="code-head"><div class="code-dots"><span></span><span></span><span></span></div><span class="code-filename">http ব্লকে (nginx.conf)</span><button class="copy-btn">কপি করুন</button></div>
+        <pre><code>http {
+    gzip on;
+    gzip_vary on;                # Vary: Accept-Encoding হেডার যোগ করা (ক্যাশিং প্রক্সির জন্য গুরুত্বপূর্ণ)
+    gzip_min_length 1024;        # ১KB-এর কম ফাইল কম্প্রেস না করা (লাভ নেই)
+    gzip_comp_level 6;           # কম্প্রেশন লেভেল ১-৯ (বেশি = ছোট ফাইল কিন্তু বেশি CPU)
+    gzip_types
+        text/plain
+        text/css
+        text/javascript
+        application/javascript
+        application/json
+        application/xml
+        image/svg+xml;
+}</code></pre>
+      </div>
+
+      <div class="callout warn">
+        <div class="icon">⚠</div>
+        <div class="body"><p>ইতিমধ্যে কম্প্রেসড ফরম্যাটের ফাইল (JPG, PNG, MP4, ZIP) আবার gzip করার চেষ্টা করবেন না — এতে সাইজ কমে না, বরং CPU নষ্ট হয়। <code>gzip_types</code>-এ শুধু টেক্সট-ভিত্তিক ফরম্যাট রাখুন।</p></div>
+      </div>
+
+      <h2><span class="num">05</span>কার্নেল-লেভেল অপটিমাইজেশন</h2>
+      <div class="code-block">
+        <div class="code-head"><div class="code-dots"><span></span><span></span><span></span></div><span class="code-filename">http ব্লকে</span><button class="copy-btn">কপি করুন</button></div>
+        <pre><code>http {
+    sendfile on;          # কার্নেল-স্পেসেই সরাসরি ফাইল ট্রান্সফার (userspace-এ কপি এড়িয়ে)
+    tcp_nopush on;        # sendfile-এর সাথে ব্যবহৃত হয়, প্যাকেট বাফার করে একসাথে পাঠায়
+    tcp_nodelay on;       # ছোট প্যাকেট তাৎক্ষণিক পাঠানো (Nagle's algorithm বন্ধ করে)
+    keepalive_timeout 65; # কানেকশন কতক্ষণ খোলা থাকবে পরের রিকোয়েস্টের অপেক্ষায়
+    keepalive_requests 100;  # একটি কানেকশনে সর্বোচ্চ কতগুলো রিকোয়েস্ট পাঠানো যাবে
+}</code></pre>
+      </div>
+
+      <div class="tbl-wrap">
+        <table>
+          <thead><tr><th>Directive</th><th>কী করে</th></tr></thead>
+          <tbody>
+            <tr><td><code>sendfile on</code></td><td>অ্যাপ্লিকেশন মেমোরিতে ফাইল কপি না করে সরাসরি ডিস্ক থেকে নেটওয়ার্কে পাঠানো — কম CPU, কম মেমোরি</td></tr>
+            <tr><td><code>tcp_nopush</code></td><td>সম্পূর্ণ প্যাকেট ভরে না ওঠা পর্যন্ত পাঠানো স্থগিত রাখে — কম নেটওয়ার্ক ওভারহেড</td></tr>
+            <tr><td><code>tcp_nodelay</code></td><td>ছোট ডেটার জন্য বিলম্ব ছাড়াই তাৎক্ষণিক পাঠানো — লো-লেটেন্সি ইন্টারঅ্যাকশনে ভালো</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h2><span class="num">06</span>File Descriptor ক্যাশিং — <code>open_file_cache</code></h2>
+      <p>প্রতিটি রিকোয়েস্টে ফাইল সিস্টেমে ফাইল খোঁজা (lookup) একটি ছোট কিন্তু বাস্তব খরচ। ঘন ঘন অ্যাক্সেস হওয়া ফাইলের মেটাডেটা ক্যাশে রাখলে এই খরচ কমে যায়।</p>
+
+      <div class="code-block">
+        <div class="code-head"><div class="code-dots"><span></span><span></span><span></span></div><span class="code-filename">http অথবা server ব্লকে</span><button class="copy-btn">কপি করুন</button></div>
+        <pre><code>open_file_cache max=2000 inactive=20s;   # সর্বোচ্চ ২০০০ ফাইলের তথ্য ক্যাশে রাখা, ২০ সেকেন্ড নিষ্ক্রিয় থাকলে বাদ
+open_file_cache_valid 30s;                # প্রতি ৩০ সেকেন্ডে ক্যাশ যাচাই করা (ফাইল পরিবর্তন হয়েছে কিনা)
+open_file_cache_min_uses 2;               # অন্তত ২ বার অ্যাক্সেস হলেই ক্যাশে রাখা</code></pre>
+      </div>
+
+      <h2><span class="num">07</span>Worker কনফিগারেশন — সার্ভার-ওয়াইড টিউনিং</h2>
+      <div class="code-block">
+        <div class="code-head"><div class="code-dots"><span></span><span></span><span></span></div><span class="code-filename">main ও events context</span><button class="copy-btn">কপি করুন</button></div>
+        <pre><code>worker_processes auto;          # সাধারণত CPU কোরের সংখ্যা অনুযায়ী স্বয়ংক্রিয়ভাবে ঠিক করে
+
+events {
+    worker_connections 1024;     # প্রতিটি worker সর্বোচ্চ এত কানেকশন হ্যান্ডেল করবে
+    use epoll;                   # Linux-এ সবচেয়ে কার্যকর কানেকশন প্রসেসিং পদ্ধতি
+    multi_accept on;             # একসাথে একাধিক নতুন কানেকশন গ্রহণ করা
+}</code></pre>
+      </div>
+
+      <div class="callout note">
+        <div class="icon">i</div>
+        <div class="body"><p>একটি সার্ভার সর্বোচ্চ যত কানেকশন হ্যান্ডেল করতে পারবে তার হিসাব মোটামুটি: <code>worker_processes × worker_connections</code>। তবে এটি একটি তাত্ত্বিক ঊর্ধ্বসীমা — আসল সংখ্যা নির্ভর করে ব্যাকএন্ডের গতি, নেটওয়ার্ক ব্যান্ডউইথ এবং সিস্টেম রিসোর্সের উপর।</p></div>
+      </div>
+
+      <div class="pn-nav" id="pn-nav"></div>
+    </div>
+  </main>
+</div>
+<script src="../js/nav-data.js"></script>
+<script src="../js/main.js"></script>
+<script>document.addEventListener("DOMContentLoaded", () => CourseUI.renderPrevNext("ch05"));</script>
+</body>
+</html>

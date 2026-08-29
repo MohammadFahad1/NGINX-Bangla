@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Nginx বাংলা কোর্স — শূন্য থেকে প্রোডাকশন পর্যন্ত</title>
+<meta name="description" content="বাংলা ভাষায় সম্পূর্ণ Nginx কোর্স — কনফিগারেশন, রিভার্স প্রক্সি, লোড ব্যালেন্সিং, SSL, ক্যাশিং, সিকিউরিটি ও প্রফেশনাল ডিপ্লয়মেন্ট।">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Tiro+Bangla&family=Hind+Siliguri:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/style.css">
+<style>
+  .hero{ padding:70px 0 20px; border-bottom:1px solid var(--border-soft); margin-bottom:10px; }
+  .hero .eyebrow{ font-family:var(--font-mono); font-size:12.5px; color:var(--teal); display:flex; align-items:center; gap:8px; margin-bottom:18px; }
+  .hero .eyebrow::before{ content:"●"; font-size:8px; color:var(--teal); animation:blink 1.6s infinite; }
+  @keyframes blink{ 50%{ opacity:.25; } }
+  h1.hero-title{ font-size:3em; line-height:1.25; margin:0 0 20px; max-width:11.5em; background:linear-gradient(180deg,#fff, #b9c4d0 120%); -webkit-background-clip:text; background-clip:text; color:transparent; }
+  .hero-title .accent{ background:linear-gradient(90deg, var(--teal), var(--violet)); -webkit-background-clip:text; background-clip:text; color:transparent; }
+  .hero .desc{ max-width:600px; color:var(--text-dim); font-size:1.15em; margin-bottom:30px; }
+  .hero-cta{ display:flex; gap:14px; flex-wrap:wrap; margin-bottom:50px; }
+  .btn{ font-family:var(--font-mono); font-size:14px; padding:13px 22px; border-radius:9px; border:1px solid var(--border); display:inline-flex; align-items:center; gap:8px; transition:.15s; }
+  .btn.primary{ background:var(--teal); color:#04210f; border-color:var(--teal); font-weight:700; }
+  .btn.primary:hover{ filter:brightness(1.08); }
+  .btn.ghost{ color:var(--text); }
+  .btn.ghost:hover{ border-color:var(--teal-line); color:var(--teal); }
+  .terminal{ border:1px solid var(--border); border-radius:var(--radius-lg); background:var(--bg-inset); max-width:640px; overflow:hidden; box-shadow:0 20px 50px rgba(0,0,0,.35); margin-bottom:60px; }
+  .terminal .code-head{ border-bottom:1px solid var(--border); }
+  .terminal pre{ font-size:13.6px; }
+  .terminal .line{ display:block; }
+  .terminal .prompt{ color:var(--teal); }
+  .terminal .out{ color:var(--text-faint); }
+  .caret{ display:inline-block; width:8px; height:15px; background:var(--teal); vertical-align:middle; animation:blink 1s steps(2) infinite; margin-inline-start:2px; }
+  .stat-row{ display:flex; gap:40px; flex-wrap:wrap; margin:10px 0 60px; }
+  .stat b{ display:block; font-family:var(--font-display); font-size:1.9em; color:#fff; }
+  .stat span{ font-size:12.5px; color:var(--text-faint); font-family:var(--font-mono); }
+  .section-title{ display:flex; align-items:baseline; gap:12px; margin:60px 0 8px; }
+  .section-title h2{ margin:0; font-size:1.5em; }
+  .section-title .line{ flex:1; height:1px; background:var(--border); }
+  .section-sub{ color:var(--text-dim); margin-bottom:26px; max-width:640px; }
+  .stack-strip{ display:flex; flex-wrap:wrap; gap:10px; margin:30px 0 10px; }
+  .stack-strip span{ font-family:var(--font-mono); font-size:12.5px; color:var(--text-dim); border:1px solid var(--border); padding:6px 12px; border-radius:20px; background:var(--bg-elevated); }
+</style>
+</head>
+<body>
+
+<div class="progress-bar" id="progress-bar"></div>
+
+<header class="topbar">
+  <button class="menu-btn" id="menu-btn" aria-label="মেনু খুলুন"><span></span></button>
+  <div class="brand"><span style="color:var(--teal)">N</span>ginx&nbsp;বাংলা</div>
+</header>
+
+<div class="layout">
+  <aside class="sidebar">
+    <nav id="sidebar-nav"></nav>
+  </aside>
+
+  <main class="content">
+    <div class="content-inner" style="max-width:900px;">
+
+      <section class="hero">
+        <div class="eyebrow">সম্পূর্ণ বাংলা কোর্স · ১৩টি অধ্যায় · কনফিগ উদাহরণসহ</div>
+        <h1 class="hero-title">শূন্য থেকে <span class="accent">Nginx</span> এক্সপার্ট হওয়ার রোডম্যাপ</h1>
+        <p class="desc">
+          বিশ্বের সবচেয়ে জনপ্রিয় ওয়েব সার্ভার ও রিভার্স প্রক্সি শিখুন একদম গোড়া থেকে —
+          কনফিগারেশনের গঠন, স্ট্যাটিক ফাইল সার্ভিং, রিভার্স প্রক্সি, লোড ব্যালেন্সিং, SSL/HTTPS,
+          ক্যাশিং, সিকিউরিটি হার্ডেনিং এবং WebSocket প্রক্সিং — যাতে আপনার FastAPI বা Go ব্যাকএন্ড
+          প্রোডাকশনে নিরাপদ ও দ্রুতগতিতে সার্ভ করতে পারেন।
+        </p>
+        <div class="hero-cta">
+          <a class="btn primary" href="pages/01-porichiti.html">কোর্স শুরু করুন →</a>
+          <a class="btn ghost" href="#syllabus">সিলেবাস দেখুন</a>
+        </div>
+
+        <div class="terminal">
+          <div class="code-head">
+            <div class="code-dots"><span></span><span></span><span></span></div>
+            <span class="code-filename">terminal</span>
+          </div>
+          <pre><code><span class="line"><span class="prompt">$</span> sudo nginx -t</span>
+<span class="line out">nginx: configuration file /etc/nginx/nginx.conf test is successful</span>
+<span class="line"><span class="prompt">$</span> sudo systemctl reload nginx</span>
+<span class="line out">Nginx রিলোড হয়েছে, কোনো ডাউনটাইম ছাড়াই</span>
+<span class="line out">Serving requests...<span class="caret"></span></span></code></pre>
+        </div>
+
+        <div class="stat-row">
+          <div class="stat"><b>১৩</b><span>অধ্যায়</span></div>
+          <div class="stat"><b>৫০+</b><span>রিয়েল কনফিগ উদাহরণ</span></div>
+          <div class="stat"><b>০ → ১</b><span>বেসিক থেকে প্রোডাকশন</span></div>
+          <div class="stat"><b>বাংলা</b><span>সম্পূর্ণ ভাষায়</span></div>
+        </div>
+      </section>
+
+      <div class="stack-strip">
+        <span>Nginx</span><span>Reverse Proxy</span><span>Load Balancing</span><span>SSL/TLS</span>
+        <span>Let's Encrypt</span><span>Caching</span><span>Rate Limiting</span><span>WebSocket</span>
+        <span>Docker</span><span>Gzip/Brotli</span><span>Logging</span>
+      </div>
+
+      <div class="section-title" id="syllabus"><h2>সম্পূর্ণ সিলেবাস</h2><div class="line"></div></div>
+      <p class="section-sub">অধ্যায়গুলো ধারাবাহিকভাবে ডিজাইন করা — একদম নতুন হোন বা আগে থেকেই একটু-আধটু Nginx কনফিগার করেছেন, উপর থেকে নিচে অনুসরণ করাই সবচেয়ে ভালো পদ্ধতি।</p>
+
+      <div class="card-grid" id="module-cards"></div>
+
+      <div class="section-title"><h2>এই কোর্স কাদের জন্য</h2><div class="line"></div></div>
+      <div class="card-grid">
+        <div class="mod-card"><h3>🚀 ব্যাকএন্ড ডেভেলপার</h3><p>যারা FastAPI/Go/Node অ্যাপ প্রোডাকশনে ডিপ্লয় করতে চান এবং নিজের সার্ভার নিজেই ম্যানেজ করতে চান।</p></div>
+        <div class="mod-card"><h3>🛠️ DevOps-এ আগ্রহী যে কেউ</h3><p>ইনফ্রাস্ট্রাকচার, রিভার্স প্রক্সি ও লোড ব্যালেন্সিং কীভাবে কাজ করে তা গভীরভাবে বুঝতে চান।</p></div>
+        <div class="mod-card"><h3>🔒 সিকিউরিটি-সচেতন ডেভেলপার</h3><p>SSL, রেট-লিমিটিং ও প্রোডাকশন হার্ডেনিং শিখে নিজের সাইটকে আরও নিরাপদ করতে চান।</p></div>
+      </div>
+
+    </div>
+
+    <footer class="site-footer">
+      <div class="content-inner">তৈরি হয়েছে বাংলাভাষী ডেভেলপারদের জন্য · Nginx বাংলা কোর্স</div>
+    </footer>
+  </main>
+</div>
+
+<script src="js/nav-data.js"></script>
+<script src="js/main.js"></script>
+<script>
+  const cardsHolder = document.getElementById("module-cards");
+  const lvlClass = (level) => {
+    if (!level) return "";
+    if (level.includes("অ্যাডভান্সড") && !level.includes("→")) return "lvl-adv";
+    if (level.includes("→")) return "lvl-mid";
+    return "lvl-basic";
+  };
+  let html = "";
+  let n = 1;
+  COURSE_MODULES.forEach(group => {
+    group.items.forEach(item => {
+      if (item.id === "home") return;
+      html += `
+        <a class="mod-card" href="${item.file}">
+          <span class="n">অধ্যায় ${String(n).padStart(2,"0")}</span>
+          <h3>${item.title}</h3>
+          <p>${group.group}</p>
+          <div class="tags"><span class="lvl ${lvlClass(item.level)}">${item.level || "বেসিক"}</span></div>
+        </a>`;
+      n++;
+    });
+  });
+  cardsHolder.innerHTML = html;
+</script>
+</body>
+</html>

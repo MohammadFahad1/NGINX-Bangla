@@ -1,0 +1,259 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>প্রফেশনাল প্রজেক্ট স্ট্রাকচার — Nginx বাংলা কোর্স</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Tiro+Bangla&family=Hind+Siliguri:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../css/style.css">
+</head>
+<body>
+<div class="progress-bar" id="progress-bar"></div>
+<header class="topbar"><button class="menu-btn" id="menu-btn" aria-label="মেনু"><span></span></button><div class="brand"><span style="color:var(--teal)">N</span>ginx&nbsp;বাংলা</div></header>
+<div class="layout">
+  <aside class="sidebar"><nav id="sidebar-nav"></nav></aside>
+  <main class="content">
+    <div class="content-inner">
+      <div class="crumbs">Nginx বাংলা <span class="sep">/</span> পর্ব ৪ <span class="sep">/</span> <span class="cur">প্রজেক্ট স্ট্রাকচার</span></div>
+      <span class="chapter-tag">অধ্যায় ১২ · মধ্যম → অ্যাডভান্সড</span>
+      <h1 class="page-title">প্রফেশনাল প্রজেক্ট স্ট্রাকচার</h1>
+      <p class="page-desc">একটি বাস্তব প্রোডাকশন সিস্টেমে Nginx-কে কীভাবে সংগঠিত রাখা হয় — reusable snippet, মাল্টি-অ্যাপ গেটওয়ে, এবং Docker-ভিত্তিক সেটআপ, যা এই কোর্স সিরিজের FastAPI ও Go ব্যাকএন্ডের সাথে একসাথে কাজ করে।</p>
+
+      <h2><span class="num">01</span>কনফিগ ফাইল ছোট ছোট অংশে ভাগ করা</h2>
+      <p>একটি বড় কনফিগ ফাইলে সবকিছু রাখার বদলে, পুনঃব্যবহারযোগ্য অংশ (SSL সেটিংস, প্রক্সি হেডার) আলাদা "snippet" ফাইলে রেখে <code>include</code> দিয়ে যুক্ত করা প্রফেশনাল প্র্যাকটিস — একবার লিখে বহু জায়গায় ব্যবহার করা যায়, এবং পরিবর্তন করতে হলে এক জায়গায় করলেই চলে।</p>
+
+      <div class="code-block">
+        <div class="code-head"><div class="code-dots"><span></span><span></span><span></span></div><span class="code-filename">প্রজেক্ট ফোল্ডার গঠন</span><button class="copy-btn">কপি করুন</button></div>
+        <pre><code>/etc/nginx/
+├── nginx.conf                       # প্রধান কনফিগ — main/events/http context
+├── snippets/
+│   ├── ssl-params.conf               # পুনঃব্যবহারযোগ্য SSL সেটিংস
+│   ├── proxy-params.conf             # পুনঃব্যবহারযোগ্য proxy হেডার
+│   ├── security-headers.conf         # পুনঃব্যবহারযোগ্য নিরাপত্তা হেডার
+│   └── gzip-params.conf              # পুনঃব্যবহারযোগ্য কম্প্রেশন সেটিংস
+│
+├── sites-available/
+│   ├── frontend.example.com.conf
+│   ├── api.example.com.conf
+│   └── admin.example.com.conf
+│
+├── sites-enabled/                    # sites-available-এর সিমলিংক
+│   ├── frontend.example.com.conf -> ../sites-available/frontend.example.com.conf
+│   ├── api.example.com.conf -> ../sites-available/api.example.com.conf
+│   └── admin.example.com.conf -> ../sites-available/admin.example.com.conf
+│
+└── conf.d/
+    └── rate-limits.conf              # গ্লোবাল limit_req_zone সংজ্ঞা</code></pre>
+      </div>
+
+      <h2><span class="num">02</span>Snippet ফাইল লেখা</h2>
+
+      <div class="code-block">
+        <div class="code-head"><div class="code-dots"><span></span><span></span><span></span></div><span class="code-filename">/etc/nginx/snippets/proxy-params.conf</span><button class="copy-btn">কপি করুন</button></div>
+        <pre><code>proxy_set_header Host $host;
+proxy_set_header X-Real-IP $remote_addr;
+proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+proxy_set_header X-Forwarded-Proto $scheme;
+proxy_http_version 1.1;
+proxy_connect_timeout 5s;
+proxy_read_timeout 60s;</code></pre>
+      </div>
+
+      <div class="code-block">
+        <div class="code-head"><div class="code-dots"><span></span><span></span><span></span></div><span class="code-filename">/etc/nginx/snippets/ssl-params.conf</span><button class="copy-btn">কপি করুন</button></div>
+        <pre><code>ssl_protocols TLSv1.2 TLSv1.3;
+ssl_session_cache shared:SSL:10m;
+ssl_session_timeout 1d;
+add_header Strict-Transport-Security "max-age=31536000; includeSubDomains" always;</code></pre>
+      </div>
+
+      <div class="code-block">
+        <div class="code-head"><div class="code-dots"><span></span><span></span><span></span></div><span class="code-filename">/etc/nginx/snippets/security-headers.conf</span><button class="copy-btn">কপি করুন</button></div>
+        <pre><code>add_header X-Frame-Options "SAMEORIGIN" always;
+add_header X-Content-Type-Options "nosniff" always;
+add_header Referrer-Policy "strict-origin-when-cross-origin" always;</code></pre>
+      </div>
+
+      <p>এখন যেকোনো সাইট কনফিগে এক লাইনে এই সব সেটিংস ইনক্লুড করা যায়:</p>
+
+      <div class="code-block">
+        <div class="code-head"><div class="code-dots"><span></span><span></span><span></span></div><span class="code-filename">/etc/nginx/sites-available/api.example.com.conf</span><button class="copy-btn">কপি করুন</button></div>
+        <pre><code>server {
+    listen 443 ssl;
+    http2 on;
+    server_name api.example.com;
+
+    ssl_certificate     /etc/letsencrypt/live/api.example.com/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/api.example.com/privkey.pem;
+    include snippets/ssl-params.conf;
+    include snippets/security-headers.conf;
+
+    location / {
+        proxy_pass http://127.0.0.1:8000;
+        include snippets/proxy-params.conf;
+    }
+}</code></pre>
+      </div>
+
+      <div class="callout tip">
+        <div class="icon">TIP</div>
+        <div class="body"><p>এই প্যাটার্নের সবচেয়ে বড় সুবিধা — SSL সেটিংস বা সিকিউরিটি হেডারে কোনো আপডেট আনতে হলে (যেমন নতুন TLS ভার্সন যোগ করা) শুধু একটি snippet ফাইল বদলালেই সব সাইটে সেটা প্রযোজ্য হয়ে যায়, প্রতিটি সাইট কনফিগ আলাদাভাবে এডিট করতে হয় না।</p></div>
+      </div>
+
+      <h2><span class="num">03</span>মাল্টি-অ্যাপ গেটওয়ে — বাস্তব প্রোডাকশন উদাহরণ</h2>
+      <p>ধরুন আপনার একটি সিস্টেমে আছে: একটি React ফ্রন্টএন্ড, একটি FastAPI ব্যাকএন্ড (মূল API), এবং একটি Go সার্ভিস (যেমন রিয়েলটাইম নোটিফিকেশন)। Nginx একটি একক গেটওয়ে হিসেবে সবকিছু একই ডোমেইনের নিচে সংগঠিত করতে পারে।</p>
+
+      <div class="code-block">
+        <div class="code-head"><div class="code-dots"><span></span><span></span><span></span></div><span class="code-filename">/etc/nginx/sites-available/app.example.com.conf</span><button class="copy-btn">কপি করুন</button></div>
+        <pre><code>upstream fastapi_backend {
+    server 127.0.0.1:8000;
+    keepalive 32;
+}
+
+upstream go_notification_service {
+    server 127.0.0.1:8080;
+    keepalive 16;
+}
+
+server {
+    listen 443 ssl;
+    http2 on;
+    server_name app.example.com;
+
+    ssl_certificate     /etc/letsencrypt/live/app.example.com/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/app.example.com/privkey.pem;
+    include snippets/ssl-params.conf;
+
+    # মূল API — FastAPI
+    location /api/ {
+        proxy_pass http://fastapi_backend/;
+        include snippets/proxy-params.conf;
+    }
+
+    # রিয়েলটাইম নোটিফিকেশন — Go সার্ভিস, WebSocket
+    location /notifications/ws/ {
+        proxy_pass http://go_notification_service;
+        proxy_http_version 1.1;
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection $connection_upgrade;
+        include snippets/proxy-params.conf;
+    }
+
+    # অ্যাডমিন প্যানেল — অতিরিক্ত সুরক্ষা সহ
+    location /admin/ {
+        auth_basic "অ্যাডমিন এলাকা";
+        auth_basic_user_file /etc/nginx/.htpasswd;
+        proxy_pass http://fastapi_backend/admin/;
+        include snippets/proxy-params.conf;
+    }
+
+    # সবার শেষে — React ফ্রন্টএন্ড (ক্যাচ-অল)
+    location / {
+        root /var/www/app/dist;
+        try_files $uri $uri/ /index.html;
+    }
+}</code></pre>
+      </div>
+
+      <div class="callout note">
+        <div class="icon">i</div>
+        <div class="body"><p>লক্ষ করুন <code>location</code> ব্লকগুলোর অর্ডার এখানে গুরুত্বপূর্ণ নয় (অধ্যায় ০৪-এ শেখানো ম্যাচিং অগ্রাধিকার অনুযায়ী Nginx নিজেই সঠিকটা বেছে নেবে), তবে পড়ার সুবিধার জন্য নির্দিষ্ট থেকে সাধারণ (specific → general) ক্রমে সাজানো হয়েছে, আর সবচেয়ে সাধারণ <code>location /</code> (ক্যাচ-অল) সবশেষে রাখা হয়েছে।</p></div>
+      </div>
+
+      <h2><span class="num">04</span>Docker-ভিত্তিক Nginx সেটআপ</h2>
+      <p>FastAPI ও Go কোর্সে দেখানো <code>docker-compose.yml</code>-এর সাথে Nginx-কে একটি "গেটওয়ে" সার্ভিস হিসেবে যুক্ত করা যায় — এতে পুরো স্ট্যাক এক কমান্ডে চালু হয়।</p>
+
+      <div class="code-block">
+        <div class="code-head"><div class="code-dots"><span></span><span></span><span></span></div><span class="code-filename">nginx/Dockerfile</span><button class="copy-btn">কপি করুন</button></div>
+        <pre><code>FROM nginx:1.25-alpine
+
+COPY nginx.conf /etc/nginx/nginx.conf
+COPY conf.d/ /etc/nginx/conf.d/
+
+EXPOSE 80 443</code></pre>
+      </div>
+
+      <div class="code-block">
+        <div class="code-head"><div class="code-dots"><span></span><span></span><span></span></div><span class="code-filename">docker-compose.yml</span><button class="copy-btn">কপি করুন</button></div>
+        <pre><code>services:
+  nginx:
+    build: ./nginx
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./certbot/conf:/etc/letsencrypt
+      - ./frontend/dist:/var/www/app/dist:ro
+    depends_on:
+      - fastapi-api
+      - go-notifications
+
+  fastapi-api:
+    build: ./fastapi-app
+    expose:
+      - "8000"     # শুধু Docker নেটওয়ার্কের ভেতরে অ্যাক্সেসযোগ্য, বাইরে থেকে নয়
+    env_file: ./fastapi-app/.env
+
+  go-notifications:
+    build: ./go-notifications
+    expose:
+      - "8080"
+    env_file: ./go-notifications/.env
+
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: mydb
+      POSTGRES_USER: user
+      POSTGRES_PASSWORD: password
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+
+  redis:
+    image: redis:7-alpine
+
+volumes:
+  pgdata:</code></pre>
+      </div>
+
+      <div class="callout tip">
+        <div class="icon">TIP</div>
+        <div class="body"><p>লক্ষ করুন ব্যাকএন্ড সার্ভিসগুলোতে <code>ports:</code>-এর বদলে <code>expose:</code> ব্যবহার করা হয়েছে — এর মানে <code>fastapi-api</code> ও <code>go-notifications</code> শুধু Docker নেটওয়ার্কের ভেতরে (অন্য কন্টেইনার থেকে) অ্যাক্সেসযোগ্য, হোস্ট মেশিনের বাইরে থেকে সরাসরি না। শুধু Nginx-এর পোর্ট (80/443) বাইরে খোলা — এটি একটি গুরুত্বপূর্ণ নিরাপত্তা প্র্যাকটিস, যাতে কেউ ব্যাকএন্ডে সরাসরি Nginx এড়িয়ে পৌঁছাতে না পারে।</p></div>
+      </div>
+
+      <h2><span class="num">05</span>এনভায়রনমেন্ট-নির্দিষ্ট কনফিগারেশন</h2>
+      <p>ডেভেলপমেন্ট, স্টেজিং ও প্রোডাকশনে ভিন্ন সেটিংস (যেমন dev-এ SSL না থাকা, কম কড়া রেট-লিমিট) দরকার হতে পারে — আলাদা কনফিগ ফাইল রেখে এটি ম্যানেজ করা যায়।</p>
+
+      <div class="code-block">
+        <div class="code-head"><div class="code-dots"><span></span><span></span><span></span></div><span class="code-filename">প্রজেক্ট গঠন</span><button class="copy-btn">কপি করুন</button></div>
+        <pre><code>nginx/
+├── nginx.conf
+├── conf.d/
+│   ├── common.conf          # সব এনভায়রনমেন্টে একই থাকা সেটিংস
+├── environments/
+│   ├── development.conf      # SSL ছাড়া, verbose লগিং
+│   ├── staging.conf           # স্টেজিং ডোমেইন, মাঝারি রেট-লিমিট
+│   └── production.conf        # পূর্ণ SSL, কড়া রেট-লিমিট, ক্যাশিং সক্রিয়</code></pre>
+      </div>
+
+      <p>ডিপ্লয়মেন্ট স্ক্রিপ্ট বা CI/CD পাইপলাইনে (Docker বিল্ড আর্গুমেন্ট বা এন্ট্রিপয়েন্ট স্ক্রিপ্ট দিয়ে) সঠিক এনভায়রনমেন্ট ফাইলটি কপি/ইনক্লুড করা হয়।</p>
+
+      <h2><span class="num">06</span>দ্রুত চেকলিস্ট</h2>
+      <ul>
+        <li>✅ পুনরাবৃত্ত কনফিগ (SSL, proxy হেডার, সিকিউরিটি হেডার) snippet-এ আলাদা করা</li>
+        <li>✅ প্রতিটি সাইট আলাদা <code>sites-available</code> ফাইলে, প্রয়োজন অনুযায়ী <code>sites-enabled</code>-এ সক্রিয়</li>
+        <li>✅ ব্যাকএন্ড সার্ভিস Docker-এ থাকলে <code>expose</code> ব্যবহার, <code>ports</code> নয় (শুধু Nginx বাইরে খোলা)</li>
+        <li>✅ একাধিক ব্যাকএন্ড সার্ভিসের জন্য আলাদা <code>upstream</code> ব্লক</li>
+        <li>✅ dev/staging/production-এর জন্য আলাদা কনফিগ কৌশল আছে</li>
+      </ul>
+
+      <div class="pn-nav" id="pn-nav"></div>
+    </div>
+  </main>
+</div>
+<script src="../js/nav-data.js"></script>
+<script src="../js/main.js"></script>
+<script>document.addEventListener("DOMContentLoaded", () => CourseUI.renderPrevNext("ch12"));</script>
+</body>
+</html>

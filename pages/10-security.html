@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>সিকিউরিটি ও হার্ডেনিং — Nginx বাংলা কোর্স</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Tiro+Bangla&family=Hind+Siliguri:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../css/style.css">
+</head>
+<body>
+<div class="progress-bar" id="progress-bar"></div>
+<header class="topbar"><button class="menu-btn" id="menu-btn" aria-label="মেনু"><span></span></button><div class="brand"><span style="color:var(--teal)">N</span>ginx&nbsp;বাংলা</div></header>
+<div class="layout">
+  <aside class="sidebar"><nav id="sidebar-nav"></nav></aside>
+  <main class="content">
+    <div class="content-inner">
+      <div class="crumbs">Nginx বাংলা <span class="sep">/</span> পর্ব ৩ <span class="sep">/</span> <span class="cur">সিকিউরিটি ও হার্ডেনিং</span></div>
+      <span class="chapter-tag">অধ্যায় ১০ · অ্যাডভান্সড</span>
+      <h1 class="page-title">সিকিউরিটি ও হার্ডেনিং</h1>
+      <p class="page-desc">রেট-লিমিটিং দিয়ে ব্রুট-ফোর্স আক্রমণ ঠেকানো, নিরাপত্তা হেডার, এবং সাধারণ হার্ডেনিং কৌশল — প্রোডাকশনে যাওয়ার আগে এই অধ্যায়ের প্রতিটি অংশ প্রয়োগ করা উচিত।</p>
+
+      <h2><span class="num">01</span>Server তথ্য লুকানো</h2>
+      <p>ডিফল্টভাবে Nginx তার ভার্সন নাম্বার হেডারে ও এরর পেজে দেখিয়ে দেয় — এটি আক্রমণকারীদের জন্য কোন ভার্সনের কোন দুর্বলতা কাজে লাগানো যাবে তা বুঝতে সাহায্য করতে পারে।</p>
+
+      <div class="code-block">
+        <div class="code-head"><div class="code-dots"><span></span><span></span><span></span></div><span class="code-filename">http ব্লকে</span><button class="copy-btn">কপি করুন</button></div>
+        <pre><code>http {
+    server_tokens off;   # Server হেডার থেকে ভার্সন নাম্বার সরিয়ে দেয়
+}</code></pre>
+      </div>
+
+      <h2><span class="num">02</span>রেট লিমিটিং — <code>limit_req</code></h2>
+      <p>একটি নির্দিষ্ট সময়ে কতগুলো রিকোয়েস্ট গ্রহণযোগ্য তা সীমিত করে ব্রুট-ফোর্স আক্রমণ, স্ক্র্যাপিং, বা আকস্মিক ট্রাফিক স্পাইক থেকে ব্যাকএন্ড রক্ষা করা যায়।</p>
+
+      <div class="code-block">
+        <div class="code-head"><div class="code-dots"><span></span><span></span><span></span></div><span class="code-filename">http ব্লকে — জোন সংজ্ঞায়িত করা</span><button class="copy-btn">কপি করুন</button></div>
+        <pre><code>http {
+    # $binary_remote_addr অনুযায়ী প্রতি IP-এর জন্য জোন, ১০MB মেমোরি, প্রতি সেকেন্ডে ৫ রিকোয়েস্ট
+    limit_req_zone $binary_remote_addr zone=general_limit:10m rate=5r/s;
+
+    # লগইন এন্ডপয়েন্টের জন্য আরও কড়া সীমা — ব্রুট-ফোর্স ঠেকাতে
+    limit_req_zone $binary_remote_addr zone=login_limit:10m rate=1r/s;
+}</code></pre>
+      </div>
+
+      <div class="code-block">
+        <div class="code-head"><div class="code-dots"><span></span><span></span><span></span></div><span class="code-filename">server/location ব্লকে — জোন প্রয়োগ করা</span><button class="copy-btn">কপি করুন</button></div>
+        <pre><code>location / {
+    limit_req zone=general_limit burst=10 nodelay;
+    proxy_pass http://backend_servers;
+}
+
+location /api/auth/login {
+    limit_req zone=login_limit burst=3 nodelay;
+    proxy_pass http://backend_servers;
+}</code></pre>
+      </div>
+
+      <div class="tbl-wrap">
+        <table>
+          <thead><tr><th>প্যারামিটার</th><th>অর্থ</th></tr></thead>
+          <tbody>
+            <tr><td><code>rate=5r/s</code></td><td>গড়ে প্রতি সেকেন্ডে ৫টি রিকোয়েস্ট অনুমোদিত</td></tr>
+            <tr><td><code>burst=10</code></td><td>হঠাৎ ১০টি অতিরিক্ত রিকোয়েস্ট এলে সাথে সাথে বাতিল না করে সারিবদ্ধ (queue) করে রাখা</td></tr>
+            <tr><td><code>nodelay</code></td><td>burst-এর মধ্যে থাকা রিকোয়েস্ট সারিতে বিলম্ব না করিয়ে সাথে সাথে প্রসেস করা</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="callout note">
+        <div class="icon">i</div>
+        <div class="body"><p>এটি Nginx-লেভেল রেট-লিমিটিং — FastAPI/Go কোর্সে দেখানো Redis-ভিত্তিক অ্যাপ্লিকেশন-লেভেল রেট-লিমিটিং-এর সাথে সহাবস্থানে চলতে পারে। বাস্তবে দুটো লেয়ারেই রেট-লিমিট রাখা ভালো — Nginx দ্রুত, সস্তা "প্রথম দেয়াল" হিসেবে কাজ করে (ব্যাকএন্ডে পৌঁছানোর আগেই বেশিরভাগ খারাপ ট্রাফিক আটকায়), আর অ্যাপ্লিকেশন-লেভেল রেট-লিমিটিং আরও সূক্ষ্ম, ইউজার/এন্ডপয়েন্ট-নির্দিষ্ট নিয়ম প্রয়োগ করে।</p></div>
+      </div>
+
+      <h2><span class="num">03</span>কানেকশন লিমিটিং — <code>limit_conn</code></h2>
+      <p>একটি IP থেকে একই সময়ে কতগুলো <em>সক্রিয় কানেকশন</em> থাকতে পারবে তা সীমিত করে — ডাউনলোড/স্ট্রিমিং সাইটে একজন ইউজার একাধিক কানেকশন খুলে ব্যান্ডউইথ দখল করা ঠেকাতে কাজে লাগে।</p>
+
+      <div class="code-block">
+        <div class="code-head"><div class="code-dots"><span></span><span></span><span></span></div><span class="code-filename">উদাহরণ</span><button class="copy-btn">কপি করুন</button></div>
+        <pre><code>http {
+    limit_conn_zone $binary_remote_addr zone=conn_limit:10m;
+}
+
+server {
+    location /downloads/ {
+        limit_conn conn_limit 3;   # প্রতি IP থেকে সর্বোচ্চ ৩টি একসাথে কানেকশন
+    }
+}</code></pre>
+      </div>
+
+      <h2><span class="num">04</span>IP Allowlist/Blocklist</h2>
+      <p>নির্দিষ্ট পাথ (যেমন অ্যাডমিন প্যানেল) শুধু নির্দিষ্ট IP থেকে অ্যাক্সেসযোগ্য রাখা, বা পরিচিত খারাপ IP ব্লক করা।</p>
+
+      <div class="code-block">
+        <div class="code-head"><div class="code-dots"><span></span><span></span><span></span></div><span class="code-filename">উদাহরণ</span><button class="copy-btn">কপি করুন</button></div>
+        <pre><code>location /admin/ {
+    allow 203.0.113.10;    # শুধু অফিসের IP
+    allow 10.0.0.0/8;       # অভ্যন্তরীণ নেটওয়ার্ক
+    deny all;                # বাকি সবাইকে বাতিল
+
+    proxy_pass http://backend_servers;
+}
+
+location / {
+    deny 198.51.100.5;      # পরিচিত একটি খারাপ IP ব্লক
+    allow all;                # বাকি সবাই স্বাগত
+}</code></pre>
+      </div>
+
+      <h2><span class="num">05</span>Basic Authentication</h2>
+      <p>স্টেজিং সার্ভার, অভ্যন্তরীণ টুল, বা অ্যাডমিন এলাকা দ্রুত একটি ইউজারনেম/পাসওয়ার্ড দিয়ে সুরক্ষিত করার সহজ উপায়।</p>
+
+      <div class="code-block">
+        <div class="code-head"><div class="code-dots"><span></span><span></span><span></span></div><span class="code-filename">terminal — পাসওয়ার্ড ফাইল তৈরি</span><button class="copy-btn">কপি করুন</button></div>
+        <pre><code>sudo apt install apache2-utils -y
+sudo htpasswd -c /etc/nginx/.htpasswd admin
+# পাসওয়ার্ড জিজ্ঞেস করবে, এনক্রিপ্টেড ফরম্যাটে ফাইলে সেভ হবে</code></pre>
+      </div>
+
+      <div class="code-block">
+        <div class="code-head"><div class="code-dots"><span></span><span></span><span></span></div><span class="code-filename">উদাহরণ</span><button class="copy-btn">কপি করুন</button></div>
+        <pre><code>location /admin/ {
+    auth_basic "সীমাবদ্ধ এলাকা";
+    auth_basic_user_file /etc/nginx/.htpasswd;
+
+    proxy_pass http://backend_servers;
+}</code></pre>
+      </div>
+
+      <h2><span class="num">06</span>রিকোয়েস্ট সাইজ সীমিত করা</h2>
+      <p>বড় আকারের রিকোয়েস্ট বডি (যেমন ফাইল আপলোড আক্রমণ) সার্ভারের মেমোরি/ডিস্ক শেষ করে দিতে পারে।</p>
+
+      <div class="code-block">
+        <div class="code-head"><div class="code-dots"><span></span><span></span><span></span></div><span class="code-filename">http বা server ব্লকে</span><button class="copy-btn">কপি করুন</button></div>
+        <pre><code>client_max_body_size 10m;   # সর্বোচ্চ ১০MB — এর বেশি হলে 413 Request Entity Too Large</code></pre>
+      </div>
+
+      <div class="callout tip">
+        <div class="icon">TIP</div>
+        <div class="body"><p>যদি নির্দিষ্ট একটি এন্ডপয়েন্টে বড় ফাইল আপলোড করতে হয় (যেমন FastAPI-এর <code>UploadFile</code> এন্ডপয়েন্ট), সেই <code>location</code>-এ আলাদাভাবে বড় লিমিট সেট করুন, বাকি সব জায়গায় ছোট লিমিট রাখুন — গ্লোবালি বড় লিমিট দেওয়া নিরাপত্তার দিক থেকে ভালো প্র্যাকটিস নয়।</p></div>
+      </div>
+
+      <h2><span class="num">07</span>নিরাপত্তা হেডার</h2>
+      <div class="code-block">
+        <div class="code-head"><div class="code-dots"><span></span><span></span><span></span></div><span class="code-filename">server ব্লকে</span><button class="copy-btn">কপি করুন</button></div>
+        <pre><code>add_header X-Frame-Options "SAMEORIGIN" always;              # clickjacking প্রতিরোধ
+add_header X-Content-Type-Options "nosniff" always;            # ব্রাউজারকে ভুল MIME-টাইপ অনুমান করতে বাধা
+add_header Referrer-Policy "strict-origin-when-cross-origin" always;
+add_header X-XSS-Protection "1; mode=block" always;
+add_header Content-Security-Policy "default-src 'self'" always;   # প্রয়োজন অনুযায়ী কাস্টমাইজ করুন</code></pre>
+      </div>
+
+      <div class="tbl-wrap">
+        <table>
+          <thead><tr><th>হেডার</th><th>কী প্রতিরোধ করে</th></tr></thead>
+          <tbody>
+            <tr><td><code>X-Frame-Options</code></td><td>সাইট অন্য কোনো সাইটের <code>&lt;iframe&gt;</code>-এ লোড হওয়া (clickjacking)</td></tr>
+            <tr><td><code>X-Content-Type-Options</code></td><td>ব্রাউজার ফাইলের প্রকৃত টাইপ "অনুমান" করে ভুল আচরণ করা (MIME sniffing আক্রমণ)</td></tr>
+            <tr><td><code>Content-Security-Policy</code></td><td>অননুমোদিত সোর্স থেকে স্ক্রিপ্ট/রিসোর্স লোড হওয়া (XSS প্রতিরোধে সহায়ক)</td></tr>
+            <tr><td><code>Referrer-Policy</code></td><td>অন্য সাইটে ক্লিক করলে কতটুকু URL তথ্য "leak" হবে তা নিয়ন্ত্রণ</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h2><span class="num">08</span>অপ্রয়োজনীয় HTTP মেথড বন্ধ করা</h2>
+      <div class="code-block">
+        <div class="code-head"><div class="code-dots"><span></span><span></span><span></span></div><span class="code-filename">উদাহরণ</span><button class="copy-btn">কপি করুন</button></div>
+        <pre><code>if ($request_method !~ ^(GET|POST|PUT|PATCH|DELETE)$) {
+    return 405;   # Method Not Allowed
+}</code></pre>
+      </div>
+
+      <div class="callout warn">
+        <div class="icon">⚠</div>
+        <div class="body"><p>Nginx কনফিগে <code>if</code> ব্যবহার সাধারণত এড়ানো উচিত (এটি "evil" নামে পরিচিত — অনেক ক্ষেত্রে অপ্রত্যাশিত আচরণ করে), কিন্তু HTTP মেথড চেক করার এই নির্দিষ্ট প্যাটার্নটি একটি স্বীকৃত ব্যতিক্রম। জটিল লজিকের জন্য <code>map</code> ডাইরেক্টিভ বা অ্যাপ্লিকেশন-লেভেল হ্যান্ডলিং বেশি নির্ভরযোগ্য।</p></div>
+      </div>
+
+      <h2><span class="num">09</span>সিকিউরিটি চেকলিস্ট</h2>
+      <ul>
+        <li>✅ <code>server_tokens off;</code></li>
+        <li>✅ সাধারণ এন্ডপয়েন্টে <code>limit_req</code>, সংবেদনশীল এন্ডপয়েন্টে (লগইন) আরও কড়া সীমা</li>
+        <li>✅ <code>client_max_body_size</code> যৌক্তিক মানে সেট করা</li>
+        <li>✅ নিরাপত্তা হেডার (X-Frame-Options, CSP ইত্যাদি) যোগ করা</li>
+        <li>✅ অ্যাডমিন/ইন্টারনাল এলাকা IP allowlist বা basic auth দিয়ে সুরক্ষিত</li>
+        <li>✅ HTTPS বাধ্যতামূলক, HSTS সক্রিয় (অধ্যায় ০৮)</li>
+      </ul>
+
+      <div class="pn-nav" id="pn-nav"></div>
+    </div>
+  </main>
+</div>
+<script src="../js/nav-data.js"></script>
+<script src="../js/main.js"></script>
+<script>document.addEventListener("DOMContentLoaded", () => CourseUI.renderPrevNext("ch10"));</script>
+</body>
+</html>

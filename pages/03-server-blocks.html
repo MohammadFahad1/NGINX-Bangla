@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>সার্ভার ব্লক ও ভার্চুয়াল হোস্টিং — Nginx বাংলা কোর্স</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Tiro+Bangla&family=Hind+Siliguri:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../css/style.css">
+</head>
+<body>
+<div class="progress-bar" id="progress-bar"></div>
+<header class="topbar"><button class="menu-btn" id="menu-btn" aria-label="মেনু"><span></span></button><div class="brand"><span style="color:var(--teal)">N</span>ginx&nbsp;বাংলা</div></header>
+<div class="layout">
+  <aside class="sidebar"><nav id="sidebar-nav"></nav></aside>
+  <main class="content">
+    <div class="content-inner">
+      <div class="crumbs">Nginx বাংলা <span class="sep">/</span> পর্ব ১ <span class="sep">/</span> <span class="cur">সার্ভার ব্লক</span></div>
+      <span class="chapter-tag">অধ্যায় ০৩ · বেসিক</span>
+      <h1 class="page-title">সার্ভার ব্লক ও ভার্চুয়াল হোস্টিং</h1>
+      <p class="page-desc">একটি মাত্র সার্ভারে একাধিক ওয়েবসাইট হোস্ট করা — <code>server</code> ব্লক দিয়ে কীভাবে ডোমেইন-ভিত্তিক রাউটিং কাজ করে তা এই অধ্যায়ে শেখানো হয়েছে।</p>
+
+      <h2><span class="num">01</span><code>server</code> ব্লক — একটি ওয়েবসাইটের প্রতিনিধি</h2>
+      <p>একটি <code>server</code> ব্লক একটি নির্দিষ্ট ওয়েবসাইট বা ডোমেইনের কনফিগারেশন ধারণ করে। একটি Nginx ইনস্ট্যান্সে একাধিক <code>server</code> ব্লক থাকতে পারে — এটাই <strong>ভার্চুয়াল হোস্টিং</strong>, যা একটি মাত্র সার্ভারে (একটি IP-তে) একাধিক ওয়েবসাইট চালানো সম্ভব করে।</p>
+
+      <div class="code-block">
+        <div class="code-head"><div class="code-dots"><span></span><span></span><span></span></div><span class="code-filename">উদাহরণ</span><button class="copy-btn">কপি করুন</button></div>
+        <pre><code>server {
+    listen 80;
+    server_name example.com www.example.com;
+    root /var/www/example.com;
+    index index.html;
+}</code></pre>
+      </div>
+
+      <h2><span class="num">02</span><code>listen</code> Directive</h2>
+      <p>কোন পোর্ট ও IP-তে Nginx এই সার্ভার ব্লকের জন্য "শুনবে" তা নির্ধারণ করে।</p>
+
+      <div class="code-block">
+        <div class="code-head"><div class="code-dots"><span></span><span></span><span></span></div><span class="code-filename">উদাহরণ</span><button class="copy-btn">কপি করুন</button></div>
+        <pre><code>listen 80;                    # সব ইন্টারফেসের পোর্ট 80-এ শোনা (সাধারণ HTTP)
+listen 443 ssl;                # HTTPS-এর জন্য (অধ্যায় ০৮)
+listen 127.0.0.1:8080;         # শুধুমাত্র লোকালহোস্ট, নির্দিষ্ট পোর্টে
+listen [::]:80;                # IPv6 সাপোর্ট
+listen 80 default_server;      # এই সার্ভার ব্লকটি "ডিফল্ট" — নিচে ব্যাখ্যা</code></pre>
+      </div>
+
+      <h2><span class="num">03</span><code>server_name</code> — কোন ডোমেইনে সাড়া দেবে</h2>
+      <div class="code-block">
+        <div class="code-head"><div class="code-dots"><span></span><span></span><span></span></div><span class="code-filename">উদাহরণ</span><button class="copy-btn">কপি করুন</button></div>
+        <pre><code>server_name example.com;                  # শুধু এই একটি ডোমেইন
+server_name example.com www.example.com;   # একাধিক ডোমেইন, স্পেস দিয়ে আলাদা
+server_name *.example.com;                 # ওয়াইল্ডকার্ড — যেকোনো সাবডোমেইন
+server_name ~^(?&lt;subdomain&gt;.+)\.example\.com$;   # রেগেক্স (উন্নত ব্যবহার)</code></pre>
+      </div>
+
+      <h2><span class="num">04</span>একাধিক সাইট — বাস্তব উদাহরণ</h2>
+      <p>ধরুন একই সার্ভারে দুটি আলাদা প্রজেক্ট হোস্ট করতে হবে — এভাবে দুটো আলাদা <code>server</code> ব্লক লেখা হয়:</p>
+
+      <div class="code-block">
+        <div class="code-head"><div class="code-dots"><span></span><span></span><span></span></div><span class="code-filename">/etc/nginx/sites-available/blog.conf</span><button class="copy-btn">কপি করুন</button></div>
+        <pre><code>server {
+    listen 80;
+    server_name blog.example.com;
+    root /var/www/blog;
+    index index.html;
+}</code></pre>
+      </div>
+
+      <div class="code-block">
+        <div class="code-head"><div class="code-dots"><span></span><span></span><span></span></div><span class="code-filename">/etc/nginx/sites-available/shop.conf</span><button class="copy-btn">কপি করুন</button></div>
+        <pre><code>server {
+    listen 80;
+    server_name shop.example.com;
+    root /var/www/shop;
+    index index.html;
+}</code></pre>
+      </div>
+
+      <p>Nginx রিকোয়েস্টের <code>Host</code> হেডার দেখে সিদ্ধান্ত নেয় কোন <code>server</code> ব্লক ব্যবহার করবে — একই পোর্ট (৮০) হলেও <code>blog.example.com</code>-এর রিকোয়েস্ট প্রথম ব্লকে, আর <code>shop.example.com</code>-এর রিকোয়েস্ট দ্বিতীয় ব্লকে যাবে।</p>
+
+      <h2><span class="num">05</span><code>sites-available</code> ও <code>sites-enabled</code> — Ubuntu/Debian কনভেনশন</h2>
+      <p>একটি সাইট কনফিগ ফাইল লিখলেই সেটা স্বয়ংক্রিয়ভাবে সক্রিয় হয় না। Ubuntu/Debian-এ একটি নির্দিষ্ট প্যাটার্ন অনুসরণ করা হয়:</p>
+
+      <ol>
+        <li>সব সাইটের কনফিগ <code>sites-available/</code>-এ লেখা হয় (এখানে থাকা মানেই সক্রিয় নয়)</li>
+        <li>যে সাইট চালু করতে চান, তার জন্য <code>sites-enabled/</code>-এ একটি <strong>সিমলিংক (symbolic link)</strong> তৈরি করা হয়</li>
+        <li>মূল <code>nginx.conf</code>-এ <code>include sites-enabled/*;</code> লেখা থাকে, তাই শুধু সিমলিংক করা ফাইলগুলোই লোড হয়</li>
+      </ol>
+
+      <div class="code-block">
+        <div class="code-head"><div class="code-dots"><span></span><span></span><span></span></div><span class="code-filename">terminal</span><button class="copy-btn">কপি করুন</button></div>
+        <pre><code># কনফিগ ফাইল তৈরি
+sudo nano /etc/nginx/sites-available/blog.conf
+
+# সিমলিংক দিয়ে সক্রিয় করা
+sudo ln -s /etc/nginx/sites-available/blog.conf /etc/nginx/sites-enabled/
+
+# সিনট্যাক্স চেক করে reload
+sudo nginx -t && sudo systemctl reload nginx
+
+# একটি সাইট নিষ্ক্রিয় করতে — শুধু সিমলিংক মুছুন (মূল ফাইল থেকে যাবে)
+sudo rm /etc/nginx/sites-enabled/blog.conf</code></pre>
+      </div>
+
+      <div class="callout tip">
+        <div class="icon">TIP</div>
+        <div class="body"><p>এই সিমলিংক প্যাটার্নের সুবিধা হলো — কোনো সাইট সাময়িকভাবে বন্ধ করতে চাইলে মূল কনফিগ ফাইল মুছে ফেলতে হয় না, শুধু <code>sites-enabled</code> থেকে লিংক সরিয়ে দিলেই চলে। প্রয়োজনে আবার লিংক করে সহজেই ফিরিয়ে আনা যায়।</p></div>
+      </div>
+
+      <h2><span class="num">06</span>Default Server — কোনো ডোমেইন ম্যাচ না করলে</h2>
+      <p>যদি কোনো রিকোয়েস্টের <code>Host</code> হেডার কোনো <code>server_name</code>-এর সাথে না মেলে (যেমন কেউ সরাসরি সার্ভারের IP দিয়ে অ্যাক্সেস করছে), তাহলে <code>default_server</code> চিহ্নিত ব্লকটি ব্যবহৃত হয়।</p>
+
+      <div class="code-block">
+        <div class="code-head"><div class="code-dots"><span></span><span></span><span></span></div><span class="code-filename">উদাহরণ</span><button class="copy-btn">কপি করুন</button></div>
+        <pre><code>server {
+    listen 80 default_server;
+    server_name _;              # আন্ডারস্কোর — কোনো নির্দিষ্ট নাম না, ক্যাচ-অল
+    return 444;                 # কানেকশন বন্ধ করে দেওয়া (কোনো রেসপন্স ছাড়াই)
+}</code></pre>
+      </div>
+
+      <div class="callout note">
+        <div class="icon">i</div>
+        <div class="body"><p>একটি নির্দিষ্ট <code>listen</code> পোর্টে (যেমন 80) শুধুমাত্র একটি সার্ভার ব্লককেই <code>default_server</code> হিসেবে চিহ্নিত করা যায়। যদি কোনোটাই স্পষ্টভাবে চিহ্নিত না করা হয়, তাহলে Nginx কনফিগে যেটা প্রথমে পাওয়া যায় সেটাই ডিফল্ট হিসেবে ব্যবহার করে — তাই স্পষ্টভাবে সেট করাই ভালো প্র্যাকটিস। একটি সাধারণ ব্যবহার হলো স্ক্যানার/বট থেকে অজানা ডোমেইনের রিকোয়েস্ট প্রত্যাখ্যান করা (উপরের <code>return 444;</code> উদাহরণে)।</p></div>
+      </div>
+
+      <h2><span class="num">07</span><code>root</code> ও <code>index</code></h2>
+      <div class="code-block">
+        <div class="code-head"><div class="code-dots"><span></span><span></span><span></span></div><span class="code-filename">উদাহরণ</span><button class="copy-btn">কপি করুন</button></div>
+        <pre><code>server {
+    listen 80;
+    server_name example.com;
+
+    root /var/www/example.com;   # ফাইল খোঁজার মূল ফোল্ডার
+    index index.html index.htm;   # / রিকোয়েস্টে কোন ফাইল দেখাবে, অগ্রাধিকার অনুযায়ী
+}</code></pre>
+      </div>
+
+      <p><code>root</code> ও <code>index</code> এখানে <code>server</code>-লেভেলে সেট করা, তাই এর ভেতরের সব <code>location</code> ব্লকে (অধ্যায় ০৪-এ) এটি ইনহেরিট হবে, যদি না নির্দিষ্ট location-এ ওভাররাইড করা হয়।</p>
+
+      <div class="pn-nav" id="pn-nav"></div>
+    </div>
+  </main>
+</div>
+<script src="../js/nav-data.js"></script>
+<script src="../js/main.js"></script>
+<script>document.addEventListener("DOMContentLoaded", () => CourseUI.renderPrevNext("ch03"));</script>
+</body>
+</html>

@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>কনফিগারেশনের গঠন — Nginx বাংলা কোর্স</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Tiro+Bangla&family=Hind+Siliguri:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../css/style.css">
+</head>
+<body>
+<div class="progress-bar" id="progress-bar"></div>
+<header class="topbar"><button class="menu-btn" id="menu-btn" aria-label="মেনু"><span></span></button><div class="brand"><span style="color:var(--teal)">N</span>ginx&nbsp;বাংলা</div></header>
+<div class="layout">
+  <aside class="sidebar"><nav id="sidebar-nav"></nav></aside>
+  <main class="content">
+    <div class="content-inner">
+      <div class="crumbs">Nginx বাংলা <span class="sep">/</span> পর্ব ১ <span class="sep">/</span> <span class="cur">কনফিগারেশনের গঠন</span></div>
+      <span class="chapter-tag">অধ্যায় ০২ · বেসিক</span>
+      <h1 class="page-title">কনফিগারেশনের গঠন</h1>
+      <p class="page-desc">Nginx-এর সবকিছুই একটি টেক্সট কনফিগ ফাইলে নিয়ন্ত্রিত হয়। এই "context" হায়ারার্কি বুঝে গেলে বাকি পুরো কোর্স অনেক সহজ হয়ে যাবে।</p>
+
+      <h2><span class="num">01</span>Directive ও Context — দুটি মূল কনসেপ্ট</h2>
+      <p>Nginx কনফিগারেশন দুই ধরনের জিনিস দিয়ে তৈরি:</p>
+      <ul>
+        <li><strong>Directive (নির্দেশনা)</strong> — একটি নাম ও মান, সেমিকোলন দিয়ে শেষ হয়: <code>worker_processes auto;</code></li>
+        <li><strong>Context (ব্লক)</strong> — কার্লি ব্র্যাকেট <code>{ }</code> দিয়ে ঘেরা একটি অংশ, যার ভেতরে আরও directive বা নেস্টেড context থাকতে পারে</li>
+      </ul>
+
+      <div class="code-block">
+        <div class="code-head"><div class="code-dots"><span></span><span></span><span></span></div><span class="code-filename">উদাহরণ syntax</span><button class="copy-btn">কপি করুন</button></div>
+        <pre><code># এটি একটি কমেন্ট — # দিয়ে শুরু হয়
+
+directive_name value;   # সাধারণ directive, সেমিকোলন বাধ্যতামূলক
+
+context_name {          # ব্লক শুরু
+    directive_name value;
+    nested_context {     # ব্লকের ভেতরে আরেকটি ব্লক
+        directive_name value;
+    }
+}</code></pre>
+      </div>
+
+      <h2><span class="num">02</span>Context হায়ারার্কি — পুরো কনফিগের কঙ্কাল</h2>
+      <p>Nginx কনফিগ একটি নির্দিষ্ট স্তরবিন্যাসে সাজানো থাকে। প্রতিটি স্তর তার ভেতরের স্তরের জন্য একটি "সুযোগ" (scope) তৈরি করে।</p>
+
+      <div class="code-block">
+        <div class="code-head"><div class="code-dots"><span></span><span></span><span></span></div><span class="code-filename">/etc/nginx/nginx.conf</span><button class="copy-btn">কপি করুন</button></div>
+        <pre><code># === main context (সবচেয়ে বাইরের স্তর, কোনো ব্লকের ভেতরে নয়) ===
+user www-data;
+worker_processes auto;
+
+events {                        # === events context ===
+    worker_connections 1024;
+}
+
+http {                          # === http context ===
+    include       mime.types;
+    sendfile      on;
+
+    server {                    # === server context (একটি ওয়েবসাইট/ডোমেইন) ===
+        listen 80;
+        server_name example.com;
+
+        location / {             # === location context (নির্দিষ্ট URL পাথ) ===
+            root /var/www/html;
+            index index.html;
+        }
+
+        location /api/ {          # আরেকটি location — একই server-এ একাধিক থাকতে পারে
+            proxy_pass http://localhost:8000;
+        }
+    }
+}</code></pre>
+      </div>
+
+      <div class="tbl-wrap">
+        <table>
+          <thead><tr><th>Context</th><th>দায়িত্ব</th></tr></thead>
+          <tbody>
+            <tr><td><strong>main</strong></td><td>পুরো Nginx প্রসেসের গ্লোবাল সেটিংস (worker সংখ্যা, ইউজার, লগ পাথ)</td></tr>
+            <tr><td><strong>events</strong></td><td>কানেকশন প্রসেসিং সংক্রান্ত সেটিংস (একটি worker কতগুলো কানেকশন হ্যান্ডেল করবে)</td></tr>
+            <tr><td><strong>http</strong></td><td>সব HTTP/ওয়েব-সম্পর্কিত সেটিংসের প্যারেন্ট — গ্লোবাল HTTP আচরণ এখানে সংজ্ঞায়িত</td></tr>
+            <tr><td><strong>server</strong></td><td>একটি নির্দিষ্ট ওয়েবসাইট/ডোমেইন/পোর্ট প্রতিনিধিত্ব করে (অধ্যায় ০৩)</td></tr>
+            <tr><td><strong>location</strong></td><td>একটি নির্দিষ্ট URL পাথের জন্য নিয়ম (অধ্যায় ০৪)</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="callout tip">
+        <div class="icon">TIP</div>
+        <div class="body"><p><strong>ইনহেরিটেন্সের নিয়ম:</strong> ভেতরের context বাইরের context-এর সেটিংস "উত্তরাধিকার সূত্রে" পায়, যদি না ভেতরে নিজে থেকে সেটা ওভাররাইড করা হয়। যেমন <code>http</code> ব্লকে একটি <code>gzip on;</code> দিলে সেটা ভেতরের সব <code>server</code> ও <code>location</code>-এ প্রযোজ্য হবে, যদি না কোনো নির্দিষ্ট location-এ আলাদাভাবে <code>gzip off;</code> দেওয়া হয়।</p></div>
+      </div>
+
+      <h2><span class="num">03</span>মূল কনফিগ ফাইল সাধারণত যেভাবে সংগঠিত থাকে</h2>
+      <p>প্র্যাকটিসে পুরো কনফিগ একটি ফাইলে না রেখে <code>include</code> directive দিয়ে ছোট ছোট ফাইলে ভাগ করা হয় (অধ্যায় ১২-এ বিস্তারিত)।</p>
+
+      <div class="code-block">
+        <div class="code-head"><div class="code-dots"><span></span><span></span><span></span></div><span class="code-filename">/etc/nginx/nginx.conf</span><button class="copy-btn">কপি করুন</button></div>
+        <pre><code>user www-data;
+worker_processes auto;
+pid /run/nginx.pid;
+
+events {
+    worker_connections 768;
+}
+
+http {
+    include /etc/nginx/mime.types;
+    default_type application/octet-stream;
+
+    sendfile on;
+    keepalive_timeout 65;
+
+    # আলাদা ফাইল থেকে আরও কনফিগ ইনক্লুড করা
+    include /etc/nginx/conf.d/*.conf;
+    include /etc/nginx/sites-enabled/*;
+}</code></pre>
+      </div>
+
+      <h2><span class="num">04</span>কনফিগ পরিবর্তনের সঠিক ওয়ার্কফ্লো</h2>
+      <p>কনফিগ এডিট করার পর সরাসরি <code>reload</code> না করে সবসময় প্রথমে সিনট্যাক্স যাচাই করা উচিত — ভুল কনফিগে সরাসরি reload করলে Nginx বন্ধ হয়ে যেতে পারে এবং পুরো সাইট ডাউন হয়ে যাবে।</p>
+
+      <div class="code-block">
+        <div class="code-head"><div class="code-dots"><span></span><span></span><span></span></div><span class="code-filename">terminal</span><button class="copy-btn">কপি করুন</button></div>
+        <pre><code># ধাপ ১: কনফিগ ফাইল এডিট করুন
+sudo nano /etc/nginx/nginx.conf
+
+# ধাপ ২: সিনট্যাক্স যাচাই করুন (এটি অ্যাপ্লাই করে না, শুধু চেক করে)
+sudo nginx -t
+
+# আউটপুট সফল হলে:
+# nginx: the configuration file /etc/nginx/nginx.conf syntax is ok
+# nginx: configuration file /etc/nginx/nginx.conf test is successful
+
+# ধাপ ৩: সব ঠিক থাকলে reload করুন
+sudo systemctl reload nginx</code></pre>
+      </div>
+
+      <div class="callout warn">
+        <div class="icon">⚠</div>
+        <div class="body"><p><strong>সবসময় মনে রাখবেন:</strong> <code>nginx -t</code> ছাড়া কখনো reload করবেন না, বিশেষ করে প্রোডাকশন সার্ভারে। এই একটি অভ্যাস অসংখ্য অপ্রয়োজনীয় ডাউনটাইম প্রতিরোধ করে।</p></div>
+      </div>
+
+      <h2><span class="num">05</span>সাধারণ main-context ও http-context Directive</h2>
+      <div class="tbl-wrap">
+        <table>
+          <thead><tr><th>Directive</th><th>Context</th><th>কাজ</th></tr></thead>
+          <tbody>
+            <tr><td><code>worker_processes auto;</code></td><td>main</td><td>CPU কোর সংখ্যা অনুযায়ী worker প্রসেস চালু করা</td></tr>
+            <tr><td><code>worker_connections 1024;</code></td><td>events</td><td>প্রতিটি worker সর্বোচ্চ কতগুলো কানেকশন হ্যান্ডেল করবে</td></tr>
+            <tr><td><code>include mime.types;</code></td><td>http</td><td>ফাইল এক্সটেনশন থেকে Content-Type বোঝার নিয়ম লোড করা</td></tr>
+            <tr><td><code>sendfile on;</code></td><td>http</td><td>কার্নেল-লেভেল দ্রুত ফাইল ট্রান্সফার সক্রিয় করা</td></tr>
+            <tr><td><code>keepalive_timeout 65;</code></td><td>http</td><td>একটি কানেকশন কতক্ষণ "খোলা" রাখা হবে পরবর্তী রিকোয়েস্টের জন্য</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <p>এই directive-গুলো নিয়ে বিস্তারিত অধ্যায় ০৫-এ (পারফরম্যান্স) এবং পরবর্তী অধ্যায়গুলোতে আলোচনা করা হয়েছে। আপাতত মূল লক্ষ্য হলো context হায়ারার্কিটা ভালোভাবে বুঝে নেওয়া, কারণ বাকি পুরো কোর্স এই কাঠামোর উপরেই তৈরি।</p>
+
+      <div class="pn-nav" id="pn-nav"></div>
+    </div>
+  </main>
+</div>
+<script src="../js/nav-data.js"></script>
+<script src="../js/main.js"></script>
+<script>document.addEventListener("DOMContentLoaded", () => CourseUI.renderPrevNext("ch02"));</script>
+</body>
+</html>

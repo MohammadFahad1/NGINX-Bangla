@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>লোড ব্যালেন্সিং — Nginx বাংলা কোর্স</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Tiro+Bangla&family=Hind+Siliguri:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../css/style.css">
+</head>
+<body>
+<div class="progress-bar" id="progress-bar"></div>
+<header class="topbar"><button class="menu-btn" id="menu-btn" aria-label="মেনু"><span></span></button><div class="brand"><span style="color:var(--teal)">N</span>ginx&nbsp;বাংলা</div></header>
+<div class="layout">
+  <aside class="sidebar"><nav id="sidebar-nav"></nav></aside>
+  <main class="content">
+    <div class="content-inner">
+      <div class="crumbs">Nginx বাংলা <span class="sep">/</span> পর্ব ২ <span class="sep">/</span> <span class="cur">লোড ব্যালেন্সিং</span></div>
+      <span class="chapter-tag">অধ্যায় ০৭ · মধ্যম → অ্যাডভান্সড</span>
+      <h1 class="page-title">লোড ব্যালেন্সিং</h1>
+      <p class="page-desc">একটি মাত্র ব্যাকএন্ড ইনস্ট্যান্স একদিন যথেষ্ট হবে না — একাধিক ইনস্ট্যান্সের মধ্যে ট্রাফিক ভাগ করে দেওয়ার পদ্ধতি এই অধ্যায়ে শেখানো হয়েছে।</p>
+
+      <h2><span class="num">01</span><code>upstream</code> ব্লক — ব্যাকএন্ড সার্ভারের একটি গ্রুপ</h2>
+      <p><code>upstream</code> ব্লক একাধিক ব্যাকএন্ড সার্ভারকে একটি নামের গ্রুপে সংজ্ঞায়িত করে, যেটা পরে <code>proxy_pass</code>-এ ব্যবহার করা যায়।</p>
+
+      <div class="code-block">
+        <div class="code-head"><div class="code-dots"><span></span><span></span><span></span></div><span class="code-filename">উদাহরণ</span><button class="copy-btn">কপি করুন</button></div>
+        <pre><code>http {
+    upstream backend_servers {
+        server 127.0.0.1:8000;   # ব্যাকএন্ড ইনস্ট্যান্স ১ (FastAPI worker ১)
+        server 127.0.0.1:8001;   # ব্যাকএন্ড ইনস্ট্যান্স ২
+        server 127.0.0.1:8002;   # ব্যাকএন্ড ইনস্ট্যান্স ৩
+    }
+
+    server {
+        listen 80;
+        server_name api.example.com;
+
+        location / {
+            proxy_pass http://backend_servers;   # upstream-এর নাম ব্যবহার করা হচ্ছে
+            proxy_set_header Host $host;
+            proxy_set_header X-Real-IP $remote_addr;
+        }
+    }
+}</code></pre>
+      </div>
+
+      <div class="callout tip">
+        <div class="icon">TIP</div>
+        <div class="body"><p>এই একই তিনটি পোর্টে একই FastAPI অ্যাপ একাধিক <code>uvicorn --workers</code> দিয়ে চালানো যেতে পারে, অথবা সম্পূর্ণ আলাদা মেশিনেও থাকতে পারে (তখন <code>127.0.0.1</code>-এর বদলে সেই মেশিনগুলোর IP ব্যবহার হবে)।</p></div>
+      </div>
+
+      <h2><span class="num">02</span>লোড ব্যালেন্সিং অ্যালগরিদম</h2>
+
+      <h3>Round Robin (ডিফল্ট)</h3>
+      <p>কোনো অ্যালগরিদম উল্লেখ না করলে Nginx ডিফল্টভাবে প্রতিটি রিকোয়েস্ট পালাক্রমে প্রতিটি সার্ভারে পাঠায়।</p>
+
+      <div class="code-block">
+        <div class="code-head"><div class="code-dots"><span></span><span></span><span></span></div><span class="code-filename">উদাহরণ</span><button class="copy-btn">কপি করুন</button></div>
+        <pre><code>upstream backend_servers {
+    server 127.0.0.1:8000;
+    server 127.0.0.1:8001;
+    server 127.0.0.1:8002;
+    # কোনো অ্যালগরিদম উল্লেখ না থাকায় round robin ব্যবহৃত হচ্ছে
+}</code></pre>
+      </div>
+
+      <h3>Weighted Round Robin</h3>
+      <p>যদি একটি সার্ভার অন্যদের চেয়ে বেশি শক্তিশালী হয় (বেশি CPU/RAM), তাকে বেশি রিকোয়েস্ট পাঠাতে <code>weight</code> ব্যবহার করা যায়।</p>
+
+      <div class="code-block">
+        <div class="code-head"><div class="code-dots"><span></span><span></span><span></span></div><span class="code-filename">উদাহরণ</span><button class="copy-btn">কপি করুন</button></div>
+        <pre><code>upstream backend_servers {
+    server 127.0.0.1:8000 weight=3;   # প্রতি ৫টির মধ্যে ৩টি রিকোয়েস্ট এখানে যাবে
+    server 127.0.0.1:8001 weight=1;
+    server 127.0.0.1:8002 weight=1;
+}</code></pre>
+      </div>
+
+      <h3><code>least_conn</code> — সবচেয়ে কম-ব্যস্ত সার্ভারে</h3>
+      <p>যে সার্ভারের বর্তমানে সবচেয়ে কম active কানেকশন আছে, সেখানে নতুন রিকোয়েস্ট পাঠানো হয় — দীর্ঘ-স্থায়ী রিকোয়েস্ট (যেমন ফাইল আপলোড, WebSocket) থাকলে round robin-এর চেয়ে এটি বেশি কার্যকর।</p>
+
+      <div class="code-block">
+        <div class="code-head"><div class="code-dots"><span></span><span></span><span></span></div><span class="code-filename">উদাহরণ</span><button class="copy-btn">কপি করুন</button></div>
+        <pre><code>upstream backend_servers {
+    least_conn;
+    server 127.0.0.1:8000;
+    server 127.0.0.1:8001;
+    server 127.0.0.1:8002;
+}</code></pre>
+      </div>
+
+      <h3><code>ip_hash</code> — Sticky Session</h3>
+      <p>একই ক্লায়েন্ট IP থেকে আসা সব রিকোয়েস্ট সবসময় একই ব্যাকএন্ড সার্ভারে পাঠানো হয় — সেশন স্টেট ব্যাকএন্ডের মেমোরিতে (Redis-এ না রেখে) রাখা হলে এটি দরকারি হতে পারে।</p>
+
+      <div class="code-block">
+        <div class="code-head"><div class="code-dots"><span></span><span></span><span></span></div><span class="code-filename">উদাহরণ</span><button class="copy-btn">কপি করুন</button></div>
+        <pre><code>upstream backend_servers {
+    ip_hash;
+    server 127.0.0.1:8000;
+    server 127.0.0.1:8001;
+}</code></pre>
+      </div>
+
+      <div class="callout note">
+        <div class="icon">i</div>
+        <div class="body"><p>আমাদের FastAPI/Go কোর্সে দেখানো Redis-ব্যাকড সেশন/অথেনটিকেশন প্যাটার্ন ব্যবহার করলে সব ব্যাকএন্ড ইনস্ট্যান্স যেকোনো ইউজারের রিকোয়েস্ট নিরাপদে হ্যান্ডেল করতে পারে (কারণ সেশন ডেটা সব ইনস্ট্যান্স থেকেই Redis-এ অ্যাক্সেসযোগ্য) — তাই <code>ip_hash</code> এড়িয়ে সাধারণ <code>round robin</code> বা <code>least_conn</code> ব্যবহার করাই ভালো, যা লোড আরও সমানভাবে ভাগ করে।</p></div>
+      </div>
+
+      <div class="tbl-wrap">
+        <table>
+          <thead><tr><th>অ্যালগরিদম</th><th>কখন ব্যবহার</th></tr></thead>
+          <tbody>
+            <tr><td>Round Robin (ডিফল্ট)</td><td>সব সার্ভার সমান শক্তিশালী, রিকোয়েস্টগুলো ছোট/দ্রুত</td></tr>
+            <tr><td>Weighted</td><td>ভিন্ন স্পেকের সার্ভার মিশ্রিতভাবে ব্যবহার করছেন</td></tr>
+            <tr><td><code>least_conn</code></td><td>দীর্ঘ-স্থায়ী কানেকশন বা ভিন্ন সময় লাগে এমন রিকোয়েস্ট</td></tr>
+            <tr><td><code>ip_hash</code></td><td>ব্যাকএন্ডে in-memory সেশন থাকলে, স্টেটলেস আর্কিটেকচার না থাকলে</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h2><span class="num">03</span>Health Check — ব্যর্থ সার্ভার এড়িয়ে চলা</h2>
+      <p>Nginx ওপেন-সোর্স ভার্সনে বিল্ট-ইন <strong>passive</strong> হেলথ চেক আছে — কোনো সার্ভার ব্যর্থ হলে সাময়িকভাবে সেটাকে বাদ দিয়ে বাকিদের মধ্যে ট্রাফিক পাঠানো হয়।</p>
+
+      <div class="code-block">
+        <div class="code-head"><div class="code-dots"><span></span><span></span><span></span></div><span class="code-filename">উদাহরণ</span><button class="copy-btn">কপি করুন</button></div>
+        <pre><code>upstream backend_servers {
+    server 127.0.0.1:8000 max_fails=3 fail_timeout=30s;
+    server 127.0.0.1:8001 max_fails=3 fail_timeout=30s;
+    server 127.0.0.1:8002 backup;   # অন্য সব ব্যর্থ হলেই শুধু এটি ব্যবহৃত হবে
+}</code></pre>
+      </div>
+
+      <div class="tbl-wrap">
+        <table>
+          <thead><tr><th>প্যারামিটার</th><th>অর্থ</th></tr></thead>
+          <tbody>
+            <tr><td><code>max_fails=3</code></td><td>পরপর ৩ বার ব্যর্থ হলে সার্ভারটিকে "ডাউন" ধরা হবে</td></tr>
+            <tr><td><code>fail_timeout=30s</code></td><td>৩০ সেকেন্ড ধরে ডাউন থাকবে ধরে নেওয়া হবে, তারপর আবার চেষ্টা করা হবে</td></tr>
+            <tr><td><code>backup</code></td><td>এই সার্ভার শুধু তখনই ব্যবহৃত হবে যখন উপরের সবগুলো ব্যর্থ</td></tr>
+            <tr><td><code>down</code></td><td>ম্যানুয়ালি একটি সার্ভারকে সাময়িকভাবে বন্ধ চিহ্নিত করা (মেইনটেন্যান্সের সময়)</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="callout warn">
+        <div class="icon">⚠</div>
+        <div class="body"><p>এটি <strong>passive</strong> হেলথ চেক — মানে শুধুমাত্র আসল ট্রাফিকের ব্যর্থতা দেখে সিদ্ধান্ত নেয়, নিয়মিত "পিং" পাঠিয়ে সক্রিয়ভাবে স্বাস্থ্য পরীক্ষা করে না। সক্রিয় (active) হেলথ চেকিং Nginx Plus-এর একটি পেইড ফিচার, তবে ওপেন-সোর্স বিকল্প হিসেবে একটি আলাদা মনিটরিং টুল বা <code>nginx_upstream_check_module</code>-এর মতো থার্ড-পার্টি মডিউল ব্যবহার করা যায়।</p></div>
+      </div>
+
+      <h2><span class="num">04</span>Keepalive কানেকশন পুল — upstream-এর সাথে</h2>
+      <p>প্রতিটি রিকোয়েস্টে ব্যাকএন্ডের সাথে নতুন কানেকশন না খুলে, একটি কানেকশন পুল রেখে পুনঃব্যবহার করা যায় — উচ্চ-ট্রাফিক অ্যাপ্লিকেশনে এটি বড় পারফরম্যান্স উন্নতি দেয়।</p>
+
+      <div class="code-block">
+        <div class="code-head"><div class="code-dots"><span></span><span></span><span></span></div><span class="code-filename">উদাহরণ</span><button class="copy-btn">কপি করুন</button></div>
+        <pre><code>upstream backend_servers {
+    server 127.0.0.1:8000;
+    server 127.0.0.1:8001;
+    keepalive 32;   # প্রতি worker প্রসেসে সর্বোচ্চ ৩২টি নিষ্ক্রিয় কানেকশন পুলে রাখা
+}
+
+server {
+    location / {
+        proxy_pass http://backend_servers;
+        proxy_http_version 1.1;
+        proxy_set_header Connection "";   # keepalive সক্রিয় করতে বাধ্যতামূলক
+    }
+}</code></pre>
+      </div>
+
+      <h2><span class="num">05</span>সম্পূর্ণ বাস্তব উদাহরণ — একাধিক FastAPI worker</h2>
+      <div class="code-block">
+        <div class="code-head"><div class="code-dots"><span></span><span></span><span></span></div><span class="code-filename">/etc/nginx/sites-available/api.conf</span><button class="copy-btn">কপি করুন</button></div>
+        <pre><code>upstream fastapi_backend {
+    least_conn;
+    server 127.0.0.1:8000 max_fails=3 fail_timeout=30s;
+    server 127.0.0.1:8001 max_fails=3 fail_timeout=30s;
+    server 127.0.0.1:8002 max_fails=3 fail_timeout=30s;
+    keepalive 32;
+}
+
+server {
+    listen 80;
+    server_name api.example.com;
+
+    location / {
+        proxy_pass http://fastapi_backend;
+        proxy_http_version 1.1;
+        proxy_set_header Connection "";
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_connect_timeout 5s;
+        proxy_read_timeout 60s;
+    }
+}</code></pre>
+      </div>
+
+      <p>এভাবেই <code>uvicorn app.main:app --port 8000</code>, <code>--port 8001</code>, <code>--port 8002</code> — তিনটি আলাদা প্রসেস চালিয়ে (অথবা Docker Compose দিয়ে তিনটি কন্টেইনার চালিয়ে) Nginx দিয়ে তাদের মধ্যে ট্রাফিক ভাগ করে দেওয়া যায়।</p>
+
+      <div class="pn-nav" id="pn-nav"></div>
+    </div>
+  </main>
+</div>
+<script src="../js/nav-data.js"></script>
+<script src="../js/main.js"></script>
+<script>document.addEventListener("DOMContentLoaded", () => CourseUI.renderPrevNext("ch07"));</script>
+</body>
+</html>

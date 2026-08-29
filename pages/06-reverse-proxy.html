@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>রিভার্স প্রক্সি — Nginx বাংলা কোর্স</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Tiro+Bangla&family=Hind+Siliguri:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../css/style.css">
+</head>
+<body>
+<div class="progress-bar" id="progress-bar"></div>
+<header class="topbar"><button class="menu-btn" id="menu-btn" aria-label="মেনু"><span></span></button><div class="brand"><span style="color:var(--teal)">N</span>ginx&nbsp;বাংলা</div></header>
+<div class="layout">
+  <aside class="sidebar"><nav id="sidebar-nav"></nav></aside>
+  <main class="content">
+    <div class="content-inner">
+      <div class="crumbs">Nginx বাংলা <span class="sep">/</span> পর্ব ২ <span class="sep">/</span> <span class="cur">রিভার্স প্রক্সি</span></div>
+      <span class="chapter-tag">অধ্যায় ০৬ · মধ্যম</span>
+      <h1 class="page-title">রিভার্স প্রক্সি</h1>
+      <p class="page-desc">Nginx-এর সবচেয়ে গুরুত্বপূর্ণ ভূমিকা — ক্লায়েন্টের রিকোয়েস্ট নিয়ে আপনার FastAPI বা Go ব্যাকএন্ডে পাঠানো। এই অধ্যায়ে একটি সম্পূর্ণ, বাস্তব প্রোডাকশন কনফিগারেশন তৈরি করা হয়েছে।</p>
+
+      <h2><span class="num">01</span>রিভার্স প্রক্সি কী ও কেন দরকার</h2>
+      <p><strong>রিভার্স প্রক্সি</strong> ক্লায়েন্ট ও ব্যাকএন্ড অ্যাপ্লিকেশন সার্ভারের মাঝখানে দাঁড়িয়ে থাকে — ক্লায়েন্ট মনে করে সে সরাসরি Nginx-এর সাথে কথা বলছে, কিন্তু Nginx ভেতরে ভেতরে রিকোয়েস্ট আসল ব্যাকএন্ডে (যেমন <code>uvicorn</code> বা Go-এর <code>gin</code> সার্ভার) ফরওয়ার্ড করে দেয়।</p>
+
+      <div class="tbl-wrap">
+        <table>
+          <thead><tr><th>রিভার্স প্রক্সি ছাড়া</th><th>রিভার্স প্রক্সি সহ</th></tr></thead>
+          <tbody>
+            <tr><td>ক্লায়েন্ট সরাসরি <code>uvicorn</code>/<code>gin</code>-এ কানেক্ট করে</td><td>ক্লায়েন্ট Nginx-এ কানেক্ট করে, Nginx ব্যাকএন্ডে ফরওয়ার্ড করে</td></tr>
+            <tr><td>SSL সরাসরি অ্যাপ্লিকেশনে হ্যান্ডেল করতে হয়</td><td>Nginx SSL "টার্মিনেট" করে, অ্যাপ্লিকেশন প্লেইন HTTP নিয়ে চিন্তা করে না</td></tr>
+            <tr><td>একাধিক ব্যাকএন্ড ইনস্ট্যান্স ম্যানুয়ালি সামলাতে হয়</td><td>Nginx লোড ব্যালেন্স করে দেয় (অধ্যায় ০৭)</td></tr>
+            <tr><td>স্ট্যাটিক ফাইলও অ্যাপ্লিকেশন সার্ভ করে (ধীর)</td><td>Nginx স্ট্যাটিক ফাইল সরাসরি সার্ভ করে, শুধু API রিকোয়েস্ট ব্যাকএন্ডে যায়</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h2><span class="num">02</span>বেসিক <code>proxy_pass</code></h2>
+      <div class="code-block">
+        <div class="code-head"><div class="code-dots"><span></span><span></span><span></span></div><span class="code-filename">উদাহরণ — FastAPI ব্যাকএন্ডে প্রক্সি</span><button class="copy-btn">কপি করুন</button></div>
+        <pre><code>server {
+    listen 80;
+    server_name api.example.com;
+
+    location / {
+        proxy_pass http://127.0.0.1:8000;   # uvicorn এই পোর্টে চলছে ধরে নেওয়া হলো
+    }
+}</code></pre>
+      </div>
+
+      <div class="callout warn">
+        <div class="icon">⚠</div>
+        <div class="body"><p><strong>ট্রেইলিং স্ল্যাশের সূক্ষ্ম কিন্তু গুরুত্বপূর্ণ পার্থক্য:</strong></p>
+          <ul style="margin-top:.6em;">
+            <li><code>proxy_pass http://127.0.0.1:8000;</code> (স্ল্যাশ ছাড়া) — location-এর পুরো পাথ ব্যাকএন্ডে পাঠানো হয়</li>
+            <li><code>proxy_pass http://127.0.0.1:8000/;</code> (স্ল্যাশ সহ) — location-এর পাথ প্রতিস্থাপিত হয়ে যায় (অনেকটা <code>alias</code>-এর মতো)</li>
+          </ul>
+          <p style="margin-top:.6em;">এই একটা স্ল্যাশ ভুলে থাকলে বা যোগ হলে পুরো রাউটিং ভেঙে যেতে পারে — লক্ষ রাখুন।</p>
+        </div>
+      </div>
+
+      <h2><span class="num">03</span>জরুরি হেডার পাস করা</h2>
+      <p>ডিফল্টভাবে ব্যাকএন্ড অ্যাপ্লিকেশন দেখবে যে রিকোয়েস্ট Nginx থেকে (<code>127.0.0.1</code>) এসেছে — আসল ক্লায়েন্টের তথ্য (IP, ডোমেইন) হারিয়ে যাবে, যদি না নির্দিষ্ট হেডার দিয়ে সেটা পাস করা হয়। এটি সম্ভবত রিভার্স প্রক্সি কনফিগারেশনের সবচেয়ে গুরুত্বপূর্ণ অংশ।</p>
+
+      <div class="code-block">
+        <div class="code-head"><div class="code-dots"><span></span><span></span><span></span></div><span class="code-filename">প্রোডাকশন-রেডি proxy কনফিগ</span><button class="copy-btn">কপি করুন</button></div>
+        <pre><code>location / {
+    proxy_pass http://127.0.0.1:8000;
+
+    proxy_set_header Host $host;                          # আসল ডোমেইন নাম
+    proxy_set_header X-Real-IP $remote_addr;               # ক্লায়েন্টের আসল IP
+    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;  # প্রক্সি চেইন হিস্ট্রি
+    proxy_set_header X-Forwarded-Proto $scheme;             # http নাকি https ছিল
+}</code></pre>
+      </div>
+
+      <div class="tbl-wrap">
+        <table>
+          <thead><tr><th>হেডার</th><th>কেন দরকার</th></tr></thead>
+          <tbody>
+            <tr><td><code>Host</code></td><td>ব্যাকএন্ড অ্যাপ্লিকেশন জানতে পারে কোন ডোমেইনে রিকোয়েস্ট এসেছে (একাধিক ডোমেইন একই ব্যাকএন্ডে হলে দরকারি)</td></tr>
+            <tr><td><code>X-Real-IP</code></td><td>লগিং, রেট-লিমিটিং, জিও-লোকেশনের জন্য আসল ক্লায়েন্ট IP দরকার</td></tr>
+            <tr><td><code>X-Forwarded-For</code></td><td>একাধিক প্রক্সির মধ্য দিয়ে গেলে পুরো IP চেইন ধরে রাখে</td></tr>
+            <tr><td><code>X-Forwarded-Proto</code></td><td>ব্যাকএন্ড জানতে পারে ক্লায়েন্ট আসলে HTTPS ব্যবহার করছিল কিনা (SSL redirect লজিকে দরকার)</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h3>FastAPI-তে এই হেডার ব্যবহার</h3>
+      <p>আমাদের আগের FastAPI কোর্সে দেখানো <code>get_current_user</code>-এর মতো ডিপেন্ডেন্সিতে, বা রেট-লিমিটিং মিডলওয়্যারে সরাসরি <code>request.client.host</code> ব্যবহার করলে Nginx-এর IP দেখাবে, প্রকৃত ইউজারের নয়। Uvicorn-কে <code>--proxy-headers</code> ফ্ল্যাগ দিয়ে চালালে এটি <code>X-Forwarded-For</code> থেকে স্বয়ংক্রিয়ভাবে সঠিক IP বের করে নেবে।</p>
+
+      <div class="code-block">
+        <div class="code-head"><div class="code-dots"><span></span><span></span><span></span></div><span class="code-filename">terminal</span><button class="copy-btn">কপি করুন</button></div>
+        <pre><code>uvicorn app.main:app --host 127.0.0.1 --port 8000 --proxy-headers</code></pre>
+      </div>
+
+      <h2><span class="num">04</span>টাইমআউট কনফিগারেশন</h2>
+      <p>ব্যাকএন্ড অ্যাপ্লিকেশন ধীর হলে বা সাড়া না দিলে Nginx কতক্ষণ অপেক্ষা করবে তা নিয়ন্ত্রণ করা যায়।</p>
+
+      <div class="code-block">
+        <div class="code-head"><div class="code-dots"><span></span><span></span><span></span></div><span class="code-filename">উদাহরণ</span><button class="copy-btn">কপি করুন</button></div>
+        <pre><code>location / {
+    proxy_pass http://127.0.0.1:8000;
+
+    proxy_connect_timeout 5s;    # ব্যাকএন্ডের সাথে কানেকশন স্থাপন করতে সর্বোচ্চ সময়
+    proxy_send_timeout 60s;      # ব্যাকএন্ডে ডেটা পাঠাতে সর্বোচ্চ সময়
+    proxy_read_timeout 60s;      # ব্যাকএন্ড থেকে রেসপন্স পড়তে সর্বোচ্চ সময় (দীর্ঘ AI/রিপোর্ট রিকোয়েস্টে বাড়াতে হতে পারে)
+}</code></pre>
+      </div>
+
+      <h2><span class="num">05</span>HTTP ভার্সন ও Keep-Alive</h2>
+      <div class="code-block">
+        <div class="code-head"><div class="code-dots"><span></span><span></span><span></span></div><span class="code-filename">উদাহরণ</span><button class="copy-btn">কপি করুন</button></div>
+        <pre><code>location / {
+    proxy_pass http://127.0.0.1:8000;
+    proxy_http_version 1.1;              # ব্যাকএন্ডের সাথে কানেকশন পুনঃব্যবহারের জন্য দরকার
+    proxy_set_header Connection "";       # keep-alive সক্রিয় রাখতে Connection হেডার খালি করা
+}</code></pre>
+      </div>
+
+      <div class="callout note">
+        <div class="icon">i</div>
+        <div class="body"><p>প্রতিটি রিকোয়েস্টে নতুন TCP কানেকশন খোলা ব্যয়বহুল। <code>proxy_http_version 1.1</code> ও <code>Connection ""</code> একসাথে দিলে Nginx ব্যাকএন্ডের সাথে কানেকশন "খোলা" রেখে পুনঃব্যবহার করতে পারে — উচ্চ-ট্রাফিক সাইটে এটি লক্ষণীয় পারফরম্যান্স উন্নতি দেয়।</p></div>
+      </div>
+
+      <h2><span class="num">06</span>Go ব্যাকএন্ডে প্রক্সি করা</h2>
+      <p>Go/Gin অ্যাপ্লিকেশনের ক্ষেত্রেও ঠিক একই প্যাটার্ন প্রযোজ্য — শুধু পোর্ট বদলে যায়।</p>
+
+      <div class="code-block">
+        <div class="code-head"><div class="code-dots"><span></span><span></span><span></span></div><span class="code-filename">উদাহরণ — Go ব্যাকএন্ড</span><button class="copy-btn">কপি করুন</button></div>
+        <pre><code>server {
+    listen 80;
+    server_name go-api.example.com;
+
+    location / {
+        proxy_pass http://127.0.0.1:8080;    # Gin সার্ভার সাধারণত এই পোর্টে চলে
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+    }
+}</code></pre>
+      </div>
+
+      <h2><span class="num">07</span>একই ডোমেইনে ফ্রন্টএন্ড + ব্যাকএন্ড একসাথে</h2>
+      <p>একটি অত্যন্ত সাধারণ প্রোডাকশন প্যাটার্ন — স্ট্যাটিক ফ্রন্টএন্ড সরাসরি Nginx সার্ভ করছে, আর <code>/api/</code>-এর সব রিকোয়েস্ট ব্যাকএন্ডে যাচ্ছে।</p>
+
+      <div class="code-block">
+        <div class="code-head"><div class="code-dots"><span></span><span></span><span></span></div><span class="code-filename">উদাহরণ</span><button class="copy-btn">কপি করুন</button></div>
+        <pre><code>server {
+    listen 80;
+    server_name example.com;
+    root /var/www/frontend/dist;
+
+    location / {
+        try_files $uri $uri/ /index.html;   # React/Vue ফ্রন্টএন্ড
+    }
+
+    location /api/ {
+        proxy_pass http://127.0.0.1:8000/;   # লক্ষ করুন শেষে / আছে — /api/ প্রতিস্থাপিত হবে
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+    }
+}</code></pre>
+      </div>
+
+      <p>এভাবে ফ্রন্টএন্ড থেকে <code>fetch("/api/products")</code> কল করলে সেটা ব্যাকএন্ডে <code>/products</code> হিসেবে পৌঁছাবে (ট্রেইলিং স্ল্যাশের নিয়ম মনে রাখুন) — একই ডোমেইন হওয়ায় CORS নিয়েও ভাবতে হয় না।</p>
+
+      <div class="pn-nav" id="pn-nav"></div>
+    </div>
+  </main>
+</div>
+<script src="../js/nav-data.js"></script>
+<script src="../js/main.js"></script>
+<script>document.addEventListener("DOMContentLoaded", () => CourseUI.renderPrevNext("ch06"));</script>
+</body>
+</html>
